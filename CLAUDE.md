@@ -169,7 +169,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 ### 5 モード (`state.getCurrentMode()`)
 
 - `select-group` (黒矢印) — 1 文字クリックで同 groupId 全体に展開 + グリッドスナップ (白矢印と `usecases/tools/grid-snap.ts` を共有、Alt で一時無効)
-- `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集。アンカーは Shift+クリック / 何も無い所 (どのオブジェクトの bbox にも入らない所) からのドラッグ (範囲選択) で複数選択し、まとめて移動
+- `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集。アンカーは Shift+クリック / 何も無い所 (どのオブジェクトの bbox にも入らない所) からのドラッグ (範囲選択) で複数選択し、まとめて移動。スムーズポイント (2 本のハンドルが一直線) のハンドルは反対側が角度だけ連動 (長さは独立、Illustrator 同様、`core/path/smooth-handle.ts`)。Alt+ドラッグで連動を切る
 - `text` — 空き領域クリックで IText 生成 (このモード中は既存 obj の selectable/evented を false に)
 - `pen-add` / `pen-remove` — アウトライン化済 path のアンカー追加 / 削除
 
