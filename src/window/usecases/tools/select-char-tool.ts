@@ -6,7 +6,7 @@
 //     (marquee、Shift で追加)。選択中アンカーのどれかを掴んで動かすと全部まとめて動く
 //   - 何にもヒットしない時はホストの選択 (= パス全体ドラッグ) に道を譲る
 //   - ホバー時にアンカー/ハンドル上ならカーソルを切替
-//   - パス全体ドラッグ中はグリッドスナップ (Alt で一時バイパス)
+//   - パス全体ドラッグ中はグリッドスナップ (Alt で一時バイパス、GridSnap を黒矢印と共有)
 //
 // 入力 (PointerInput) は core/tools/tool-interface.ts、State / PathHandle は
 // core/state.ts で抽象化されており、本クラスは fabric / DOM を一切知らない。
@@ -36,12 +36,7 @@ import type {
 import type { State, PathHandle } from '../../core/state-interface';
 import type { ObjectSnapshot } from '../../core/history/types';
 import selectCharToolIcon from './icons/select-char-tool.svg';
-
-export interface SnapConfig {
-  readonly enabled: boolean;
-  readonly pitch: number;
-  readonly threshold: number;
-}
+import { GridSnap } from './grid-snap';
 
 type SelectCharDragState =
   | {
@@ -81,8 +76,6 @@ export class SelectCharTool implements Tool {
     iconSvg: selectCharToolIcon,
   };
 
-  // 既定値は app.ts のトップ初期値と一致させる (pitch=8, threshold=5)。
-  private snap: SnapConfig = { enabled: true, pitch: 8, threshold: 5 };
   private drag: SelectCharDragState | null = null;
   private dragPath: PathHandle | null = null;
   // History 用: drag 開始時の snapshot を保持し、drag 終了時に Command を構築する
@@ -92,9 +85,8 @@ export class SelectCharTool implements Tool {
   // clearSelectedAnchors() を呼んで明示的にリセットする。
   private selectedAnchors: Set<number> = new Set();
 
-  setSnapConfig(cfg: SnapConfig): void {
-    this.snap = cfg;
-  }
+  /** @param snap 黒矢印と共有するグリッドスナップ (設定はサイドバーから GridSnap に入る)。 */
+  constructor(private readonly snap: GridSnap = new GridSnap()) {}
 
   isDragging(): boolean {
     return this.drag !== null;
@@ -354,19 +346,7 @@ export class SelectCharTool implements Tool {
   }
 
   onObjectMoving(target: MovingTarget, e: { altKey: boolean }, _state: State): void {
-    if (!this.snap.enabled) return;
-    if (e.altKey) return; // Illustrator 慣例: Alt 押下中は一時バイパス
-
-    const pitch = this.snap.pitch;
-    const threshold = this.snap.threshold;
-
-    const freeX = target.getLeft();
-    const nearestX = Math.round(freeX / pitch) * pitch;
-    if (Math.abs(freeX - nearestX) < threshold) target.setLeft(nearestX);
-
-    const freeY = target.getTop();
-    const nearestY = Math.round(freeY / pitch) * pitch;
-    if (Math.abs(freeY - nearestY) < threshold) target.setTop(nearestY);
+    this.snap.apply(target, e);
   }
 
   onSelectionChanged(_state: State): void {

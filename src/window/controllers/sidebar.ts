@@ -12,7 +12,7 @@
 import type { State, SelectionProps } from '../core/state-interface';
 import type { FontCatalog } from '../core/font-catalog';
 import { closestStyle, styleValue } from '../core/font-catalog';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { GridSnap } from '../usecases/tools/grid-snap';
 import type { MenuActions } from '../menu-action-registry';
 import type { SidebarController, SidebarControllerDeps } from './sidebar-interface';
 import type { SidebarElements } from '../presenter/sidebar-elements-interface';
@@ -21,19 +21,19 @@ import { currentFontStyle } from '../presenter/font-current';
 
 export class SidebarControllerImpl implements SidebarController {
   private readonly state: State;
-  private readonly selectCharTool: SelectCharTool;
+  private readonly gridSnap: GridSnap;
   private readonly menuActions: MenuActions;
   private readonly els: SidebarElements;
   private readonly catalog: FontCatalog;
 
   constructor(deps: SidebarControllerDeps) {
     this.state = deps.state;
-    this.selectCharTool = deps.selectCharTool;
+    this.gridSnap = deps.gridSnap;
     this.menuActions = deps.menuActions;
     this.els = deps.els;
     this.catalog = deps.catalog;
 
-    this.syncSnapConfigToTool();
+    this.syncSnapConfig();
   }
 
   // ====================================================================
@@ -123,7 +123,7 @@ export class SidebarControllerImpl implements SidebarController {
    *  どれが変わっても DOM 全部読み直して tool に push する (= 状態を controller に
    *  持たない、DOM が source of truth)。 */
   readonly onSnapConfigChange = (): void => {
-    this.syncSnapConfigToTool();
+    this.syncSnapConfig();
   };
 
   // ====================================================================
@@ -166,9 +166,9 @@ export class SidebarControllerImpl implements SidebarController {
   //  内部 helper
   // ====================================================================
 
-  private syncSnapConfigToTool(): void {
+  private syncSnapConfig(): void {
     const { snap } = this.els;
-    this.selectCharTool.setSnapConfig({
+    this.gridSnap.setConfig({
       enabled: snap.enabled.checked,
       pitch: Math.max(1, parseInt(snap.pitch.value, 10) || 8),
       threshold: Math.max(1, parseInt(snap.threshold.value, 10) || 5),

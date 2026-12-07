@@ -3,7 +3,7 @@
 // 検証方針: real `class State` (renderer/state.ts) + fabric stub。State の public API
 // (state.getActivePath()?.snapshot() / state.linearizeHistory() / state.canUndo())
 // で結果を観測する。tool 自身の public API (isDragging / getSelectedAnchorIndices /
-// setSnapConfig 等) は当然 test 対象。FakePathHandle の internal counter
+// 等) は当然 test 対象。スナップ設定は共有の GridSnap 経由。FakePathHandle の internal counter
 // (finalizeCount / setCount) には依存しない。hover カーソルだけは fake DOM stand-in
 // (canvas.upperCanvasEl.style.cursor) で観測。
 //
@@ -24,6 +24,7 @@ import type { PathCommand } from '../src/window/core/path/types';
 import type { DocumentSnapshot } from '../src/window/core/document/snapshot';
 import { State } from '../src/window/presenter/state';
 import { SelectCharTool } from '../src/window/usecases/tools/select-char-tool';
+import { GridSnap, type SnapConfig } from '../src/window/usecases/tools/grid-snap';
 import { toFabricPath } from '../src/window/presenter/path-adapter';
 import { pointer, NullFontProvider } from './fakes';
 
@@ -74,6 +75,12 @@ function setupNoPath(): { state: State; fabricCanvas: FakeFabricCanvas } {
   const fabricCanvas = new FakeFabricCanvas();
   const state = new State(fabricCanvas as never, new NullFontProvider());
   return { state, fabricCanvas };
+}
+
+function snapWith(cfg: SnapConfig): GridSnap {
+  const g = new GridSnap();
+  g.setConfig(cfg);
+  return g;
 }
 
 // ── テスト本体 ────────────────────────────────────────────────────────────
@@ -251,8 +258,7 @@ describe('SelectCharTool: snap (object:moving)', () => {
   }
 
   test('閾値内なら最近の grid 位置に snap する', () => {
-    const tool = new SelectCharTool();
-    tool.setSnapConfig({ enabled: true, pitch: 8, threshold: 5 });
+    const tool = new SelectCharTool(snapWith({ enabled: true, pitch: 8, threshold: 5 }));
     const { state } = setupNoPath();
     const t = targetAt(34, 50); // 34 → nearest 32 (dist 2 < threshold 5)
     tool.onObjectMoving(t, { altKey: false }, state);
@@ -261,8 +267,7 @@ describe('SelectCharTool: snap (object:moving)', () => {
   });
 
   test('閾値外なら snap しない', () => {
-    const tool = new SelectCharTool();
-    tool.setSnapConfig({ enabled: true, pitch: 8, threshold: 2 });
+    const tool = new SelectCharTool(snapWith({ enabled: true, pitch: 8, threshold: 2 }));
     const { state } = setupNoPath();
     const t = targetAt(35, 35); // dist to nearest 32 = 3 >= threshold 2
     tool.onObjectMoving(t, { altKey: false }, state);
@@ -271,8 +276,7 @@ describe('SelectCharTool: snap (object:moving)', () => {
   });
 
   test('Alt 押下中は snap をバイパスする', () => {
-    const tool = new SelectCharTool();
-    tool.setSnapConfig({ enabled: true, pitch: 8, threshold: 5 });
+    const tool = new SelectCharTool(snapWith({ enabled: true, pitch: 8, threshold: 5 }));
     const { state } = setupNoPath();
     const t = targetAt(33, 49);
     tool.onObjectMoving(t, { altKey: true }, state);
@@ -281,8 +285,7 @@ describe('SelectCharTool: snap (object:moving)', () => {
   });
 
   test('snap 無効では何もしない', () => {
-    const tool = new SelectCharTool();
-    tool.setSnapConfig({ enabled: false, pitch: 8, threshold: 5 });
+    const tool = new SelectCharTool(snapWith({ enabled: false, pitch: 8, threshold: 5 }));
     const { state } = setupNoPath();
     const t = targetAt(33, 49);
     tool.onObjectMoving(t, { altKey: false }, state);

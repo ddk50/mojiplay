@@ -30,6 +30,7 @@ import { TextTool } from '../../usecases/tools/text-tool';
 import { PenAddTool } from '../../usecases/tools/pen-add-tool';
 import { PenRemoveTool } from '../../usecases/tools/pen-remove-tool';
 import { HandTool } from '../../usecases/tools/hand-tool';
+import { GridSnap } from '../../usecases/tools/grid-snap';
 
 import { State } from '../state';
 import { FontkitFontProvider } from '../font-provider-fontkit';
@@ -129,8 +130,10 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       const fileIO = new FileIOInteractorImpl(state, repo, ui, basename);
 
       // ── 3. Tool インスタンスと mode button ───────────────────────────
-      const selectGroupTool = new SelectGroupTool();
-      const selectCharTool = new SelectCharTool();
+      // グリッドスナップは白矢印 / 黒矢印で共有 (設定はサイドバーから 1 か所に入る)
+      const gridSnap = new GridSnap();
+      const selectGroupTool = new SelectGroupTool(gridSnap);
+      const selectCharTool = new SelectCharTool(gridSnap);
       const textTool = new TextTool(() => currentTextProps(els));
       const penAddTool = new PenAddTool();
       const penRemoveTool = new PenRemoveTool();
@@ -194,7 +197,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       });
       const sidebarController: SidebarController = new SidebarControllerImpl({
         state,
-        selectCharTool,
+        gridSnap,
         menuActions,
         els,
         catalog,

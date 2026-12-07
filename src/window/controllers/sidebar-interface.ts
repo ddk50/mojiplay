@@ -7,13 +7,14 @@
 
 import type { State } from '../core/state-interface';
 import type { FontCatalog } from '../core/font-catalog';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { GridSnap } from '../usecases/tools/grid-snap';
 import type { MenuActions } from '../menu-action-registry';
 import type { SidebarElements } from '../presenter/sidebar-elements-interface';
 
 export interface SidebarControllerDeps {
   state: State;
-  selectCharTool: SelectCharTool;
+  /** スナップ設定の流し込み先 (白矢印 / 黒矢印が共有)。 */
+  gridSnap: GridSnap;
   menuActions: MenuActions;
   /** mount 時に querySidebarElements で 1 回だけ引いた DOM 要素束。 */
   els: SidebarElements;
