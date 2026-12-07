@@ -27,6 +27,9 @@ const WEIGHT_MAP: Record<string, number> = {
   extralight: 200,
   ultralight: 200,
   light: 300,
+  // Windows 同梱フォント (Segoe UI / Yu Gothic / Meiryo 等) の中間ウェイト
+  semilight: 350,
+  demilight: 350,
   '': 400,
   normal: 400,
   regular: 400,
@@ -105,4 +108,24 @@ export class FontCatalog {
     const styles = this.byFamily.get(family);
     return styles && styles.length > 0 ? styles : [DEFAULT_STYLE];
   }
+}
+
+/**
+ * styles の中から (weight, italic) に一番近い書体を選ぶ。italic の一致を優先し、
+ * 次に weight の差が小さいもの (同差なら太い方 = CSS の font-weight マッチングに近い)。
+ * フォントビューワーでスタイルを絞って選んだとき、サイドバーのスタイルを合わせるのに使う。
+ */
+export function closestStyle(
+  styles: ReadonlyArray<StyleInfo>,
+  weight: number,
+  italic: boolean,
+): StyleInfo {
+  if (styles.length === 0) return DEFAULT_STYLE;
+  const sameSlant = styles.filter((s) => s.italic === italic);
+  const pool = sameSlant.length > 0 ? sameSlant : styles;
+  return pool.reduce((best, s) => {
+    const d = Math.abs(s.weight - weight);
+    const bd = Math.abs(best.weight - weight);
+    return d < bd || (d === bd && s.weight > best.weight) ? s : best;
+  });
 }

@@ -23,6 +23,10 @@ export interface SidebarControllerDeps {
 
 export interface SidebarController {
   onFontFamilyChange(): void;
+  /** family をコードから選ぶ (フォントビューワーの選択)。select に反映して
+   *  onFontFamilyChange と同じ経路 (style 一覧の作り直し + 選択中 object への適用) を通す。
+   *  style を渡すと、その family の書体のうち一番近いものをスタイル select に選ぶ。 */
+  selectFontFamily(family: string, style?: { weight: number; italic: boolean }): void;
   onFontStyleChange(): void;
   onFontSizeChange(): void;
   onFontColorChange(): void;

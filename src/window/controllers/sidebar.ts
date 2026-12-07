@@ -11,6 +11,7 @@
 
 import type { State, SelectionProps } from '../core/state-interface';
 import type { FontCatalog } from '../core/font-catalog';
+import { closestStyle, styleValue } from '../core/font-catalog';
 import type { SelectCharTool } from '../usecases/tools/select-char-tool';
 import type { MenuActions } from '../menu-action-registry';
 import type { SidebarController, SidebarControllerDeps } from './sidebar-interface';
@@ -51,6 +52,24 @@ export class SidebarControllerImpl implements SidebarController {
       ...currentFontStyle(this.els),
     };
     this.state.applyPropsToSelection(props);
+  };
+
+  /** フォントビューワーで family が選ばれた。select に無い family (列挙前など) は無視。 */
+  readonly selectFontFamily = (
+    family: string,
+    style?: { weight: number; italic: boolean },
+  ): void => {
+    const sel = this.els.font.family;
+    if (!Array.from(sel.options).some((o) => o.value === family)) return;
+    sel.value = family;
+    // 順序は onFontFamilyChange と同じ: style 一覧を作り直してから読む
+    populateStyleList(this.els, this.catalog, family);
+    if (style) {
+      // ビューワーでスタイルを絞って選んだ → 一番近い書体に合わせる (例: 太字 → Bold)
+      const pick = closestStyle(this.catalog.stylesOf(family), style.weight, style.italic);
+      this.els.font.style.value = styleValue(pick.weight, pick.italic);
+    }
+    this.state.applyPropsToSelection({ fontFamily: family, ...currentFontStyle(this.els) });
   };
 
   /** font-style select の change (= weight | italic 統合 select)。 */

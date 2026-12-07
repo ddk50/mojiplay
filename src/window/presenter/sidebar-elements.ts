@@ -26,6 +26,7 @@ export function querySidebarElements(root: ParentNode): SidebarElements {
   const font: FontSectionElements = {
     section: req(root, 'drawing-section-font'),
     family: req<HTMLSelectElement>(root, 'drawing-font-family'),
+    openViewer: req<HTMLButtonElement>(root, 'drawing-btn-font-viewer'),
     style: req<HTMLSelectElement>(root, 'drawing-font-style'),
     size: req<HTMLInputElement>(root, 'drawing-font-size'),
     color: req<HTMLInputElement>(root, 'drawing-font-color'),

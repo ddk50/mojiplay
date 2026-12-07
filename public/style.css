@@ -531,3 +531,422 @@ button.mode-btn.is-active:hover {
     transform: translateX(-50%) translateY(0);
   }
 }
+
+/* ── フォントビューワー (モーダル、Google Fonts 風) ───────────────────── */
+
+dialog.font-viewer {
+  margin: auto;
+  width: min(1200px, 94vw);
+  height: 90vh;
+  border: none;
+  border-radius: 16px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+}
+
+dialog.font-viewer[open] {
+  display: flex;
+}
+
+dialog.font-viewer::backdrop {
+  background: rgba(24, 24, 27, 0.45);
+}
+
+.fv-side {
+  width: 280px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  background: #f8fafd;
+  border-right: 1px solid #e4e4e7;
+}
+
+.fv-side-head {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fv-side-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 12px 0 8px;
+}
+
+button.fv-link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 4px 6px;
+  width: auto;
+}
+
+button.fv-link:hover {
+  background: #e8f0fe;
+}
+
+button.fv-icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+}
+
+button.fv-icon-btn:hover {
+  background: #e4e4e7;
+}
+
+#drawing-fv-preview-text {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #e8edf5;
+  outline: none;
+}
+
+#drawing-fv-preview-text:focus {
+  border-color: var(--accent);
+}
+
+.fv-size-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.fv-size-label {
+  min-width: 52px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #e8edf5;
+  text-align: center;
+}
+
+.fv-size-row input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.fv-divider {
+  height: 1px;
+  background: #e4e4e7;
+  margin: 18px 0 6px;
+}
+
+.fv-scan-status {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #71717a;
+}
+
+.fv-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 28px 0;
+}
+
+input.fv-search {
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 15px;
+  border: none;
+  border-radius: 999px;
+  background: #f0f4f9;
+}
+
+input.fv-search:focus {
+  outline: 2px solid var(--accent);
+}
+
+.fv-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 12px;
+}
+
+.fv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button.fv-chip {
+  width: auto;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #c2e7ff;
+  color: #001d35;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fv-count {
+  margin: 8px 0 4px;
+  color: #52525b;
+  font-size: 13px;
+}
+
+.fv-list {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+
+.fv-row {
+  padding: 16px 12px;
+  border-bottom: 1px solid #e4e4e7;
+  border-radius: 8px;
+  cursor: pointer;
+  /* 数百行のプレビューを画面外では描かない */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+.fv-row:hover,
+.fv-row:focus-visible {
+  background: #f4f7fc;
+  outline: none;
+}
+
+.fv-row.is-current {
+  background: #e8f0fe;
+}
+
+.fv-row-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.fv-row-name {
+  font-weight: 600;
+}
+
+.fv-row-meta {
+  color: #71717a;
+  font-size: 12px;
+}
+
+.fv-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #a1a1aa;
+  font-size: 11px;
+}
+
+.fv-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #52525b;
+}
+
+.fv-row-preview {
+  margin-top: 8px;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fv-empty {
+  padding: 48px 0;
+  text-align: center;
+  color: #71717a;
+}
+
+/* お気に入り (★) */
+
+button.fv-star {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #a1a1aa;
+  font-size: 18px;
+  line-height: 1;
+  margin-left: -6px;
+}
+
+button.fv-star:hover {
+  background: #e4e4e7;
+  color: #f59e0b;
+}
+
+button.fv-star[aria-pressed='true'] {
+  color: #f59e0b;
+}
+
+/* フィルタのトグルチップ (Google Fonts 風) */
+
+.fv-group {
+  margin-bottom: 20px;
+}
+
+.fv-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.fv-group-icon {
+  width: 20px;
+  height: 20px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 20px;
+  color: #444746;
+}
+
+svg.fv-group-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.fv-toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+button.fv-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: #e9eef6;
+  color: #1f1f1f;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+button.fv-toggle:hover {
+  background: #dde3ea;
+  border: none;
+}
+
+button.fv-toggle[data-state='require'] {
+  background: #c2e7ff;
+  color: #001d35;
+}
+
+button.fv-toggle[data-state='require']:hover {
+  background: #b0dcf8;
+}
+
+button.fv-toggle[data-state='exclude'] {
+  background: #e3e3e3;
+  color: #5f6368;
+}
+
+.fv-toggle-mark:empty {
+  display: none;
+}
+
+.fv-toggle-mark {
+  font-size: 14px;
+}
+
+.fv-toggle-count {
+  margin-left: 2px;
+  color: #747775;
+  font-size: 11px;
+}
+
+/* 1 個だけのチップ (お気に入りのみ) は横幅いっぱい */
+.fv-toggle-grid > button.fv-toggle:only-child {
+  grid-column: 1 / -1;
+}
+
+button.fv-toggle[data-state='require'] .fv-toggle-count {
+  color: #31506b;
+}
+
+.fv-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #747775;
+}
+
+/* プレビューの組み方向トグル */
+
+.fv-mode-grid {
+  margin-top: 12px;
+}
+
+/* 縦書きプレビュー: 一覧を行からカードのグリッドに。文字は CSS の縦組み
+   (vertical-rl) なのでフォント自身の縦書き字形 (句読点 / 括弧 / 長音) が効く */
+
+.fv-list.is-vertical {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.fv-list.is-vertical .fv-row {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: 12px 14px 16px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  contain-intrinsic-size: auto 360px;
+}
+
+.fv-list.is-vertical .fv-row-head {
+  max-width: 260px;
+}
+
+.fv-list.is-vertical .fv-row-preview {
+  writing-mode: vertical-rl;
+  /* 長い文は左の列へ折り返す。大きいサイズでもカードが画面を超えないよう上限 */
+  height: min(10em, 56vh);
+  max-width: 100%;
+  margin-top: 12px;
+  align-self: center;
+  overflow: hidden;
+}
+
+.fv-group-icon-text {
+  font-size: 13px;
+  font-weight: 600;
+}

@@ -64,22 +64,29 @@ export class FontkitFontProvider implements FontProvider {
     const result = await loadFontData(family, weight, italic);
     if (!result) return null;
     try {
-      const ab = await result.blob.arrayBuffer();
-      const buf = new Uint8Array(ab);
-
-      // fontkit.create(buf, postscriptName) は、
-      //   - TTC (先頭 'ttcf')          → サブフォント選択
-      //   - 単体フォント (TTF/OTF/...)  → Variable Font のバリエーション選択
-      // という 2 つの意味を持つ。単体フォントで postscriptName を渡すと
-      // fvar/gvar/CFF2 テーブルが必要になり、通常の Arial 等では throw する。
-      // したがって TTC のときだけ postscriptName を渡す。
-      const isTTC = buf[0] === 0x74 && buf[1] === 0x74 && buf[2] === 0x63 && buf[3] === 0x66;
-      return isTTC ? fontkit.create(buf, result.postscriptName) : fontkit.create(buf);
+      return await createFontkitFont(result.blob, result.postscriptName);
     } catch (err) {
       logger.error(`[outline] fontkit.create failed for ${family}|${weight}|${italic}`, err);
       return null;
     }
   }
+}
+
+/**
+ * Local Font Access の blob を fontkit で parse する。言語解析
+ * (font-language-scanner.ts) とグリフ取得で共有。
+ *
+ * fontkit.create(buf, postscriptName) は、
+ *   - TTC (先頭 'ttcf')          → サブフォント選択
+ *   - 単体フォント (TTF/OTF/...)  → Variable Font のバリエーション選択
+ * という 2 つの意味を持つ。単体フォントで postscriptName を渡すと
+ * fvar/gvar/CFF2 テーブルが必要になり、通常の Arial 等では throw する。
+ * したがって TTC のときだけ postscriptName を渡す。
+ */
+export async function createFontkitFont(blob: Blob, postscriptName: string): Promise<fontkit.Font> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const isTTC = buf[0] === 0x74 && buf[1] === 0x74 && buf[2] === 0x63 && buf[3] === 0x66;
+  return isTTC ? fontkit.create(buf, postscriptName) : fontkit.create(buf);
 }
 
 // TTC の場合 fontkit.create の第2引数で postscriptName を渡してサブフォントを

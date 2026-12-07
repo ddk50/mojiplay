@@ -17,6 +17,11 @@ export type IpcOpenResult =
 
 export type IpcDiscardChoice = 'save' | 'discard' | 'cancel';
 
+/** 設定ファイルの読み込み結果。content: null = ファイルがまだ無い (初回)。 */
+export type IpcPreferencesLoadResult =
+  | { ok: true; filePath: string; content: string | null }
+  | { ok: false; filePath: string; reason: string };
+
 export interface ElectronIPC {
   savePng(base64Data: string): Promise<IpcSaveResult>;
   copyImageToClipboard(dataUrl: string): Promise<void>;
@@ -41,6 +46,12 @@ export interface ElectronIPC {
   /** main → renderer: window 閉じ要求。renderer は decision を respondAppClose で返す。 */
   onAppCloseRequest(callback: () => void): void;
   respondAppClose(decision: 'destroy' | 'cancel'): Promise<void>;
+
+  // ── ユーザー設定 (お気に入りフォント等) ──
+  // 保存先は portable exe と同じフォルダの mojiplay-preferences.json (開発時は userData)。
+  loadPreferences(): Promise<IpcPreferencesLoadResult>;
+  /** atomic 上書き (tmp + rename)。 */
+  savePreferences(json: string): Promise<IpcSaveResult>;
 
   log?: {
     debug(msg: string): Promise<void>;

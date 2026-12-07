@@ -45,6 +45,8 @@ export class KeyboardControllerImpl implements KeyboardController {
    * IText 編集中は Enter 以外を bypass。
    */
   readonly onKeyDownCapture = (e: KeyboardEvent): void => {
+    // モーダル (フォントビューワー等) 表示中はキャンバス向けショートカットを全部素通し
+    if (isModalOpen()) return;
     const editing = this.state.isEditingText();
 
     // Enter で IText 確定 (capture phase で Fabric の keydown より先に exitEditing)
@@ -63,7 +65,7 @@ export class KeyboardControllerImpl implements KeyboardController {
 
   /** bubble phase keydown。fabric の処理後で良いもの (shortcut 全般 + 矢印キー)。 */
   readonly onKeyDownBubble = (e: KeyboardEvent): void => {
-    if (this.state.isEditingText()) return;
+    if (isModalOpen() || this.state.isEditingText()) return;
 
     if (this.dispatchBinding(e, 'bubble')) return;
 
@@ -129,4 +131,10 @@ export class KeyboardControllerImpl implements KeyboardController {
     const tag = el.tagName;
     return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
   }
+}
+
+/** `<dialog>` が showModal() で開いているか (背後のキャンバスは操作不能なので
+ *  Delete / Ctrl+Z 等をキャンバスに流さない)。 */
+function isModalOpen(): boolean {
+  return document.querySelector('dialog[open]') !== null;
 }

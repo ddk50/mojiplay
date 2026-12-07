@@ -18,7 +18,8 @@
 //   5. 6 個の Controller を構築して attach
 //   6. Presenter (Sidebar / AnchorOverlay) を self-wiring attach
 //   7. attachSidebarChrome() でサイドバーの枠 (幅 / 折りたたみ) を有効化
-//   8. システムフォント列挙を fire-and-forget で開始 (失敗時は HTML の既定値のまま)
+//   8. システムフォント列挙を fire-and-forget で開始 (失敗時は HTML の既定値のまま)。
+//      成功したらフォントビューワー用の対応言語解析をバックグラウンドで続ける
 // unmount で全 Presenter / Controller detach + sidebar chrome detach。
 
 import type { Tool } from '../../usecases/tools/tool-interface';
@@ -44,12 +45,18 @@ import {
 import { buildModeButtons } from '../toolbar';
 import { SidebarPresenter } from '../sidebar';
 import { AnchorOverlayPresenter } from '../anchor-overlay';
-import { currentTextProps } from '../font-current';
+import { currentTextProps, currentWritingMode } from '../font-current';
 import { attachSidebarChrome } from '../sidebar-chrome';
 import { querySidebarElements } from '../sidebar-elements';
 import { refreshFontLists } from '../sidebar-font-list';
 import { loadSystemFonts } from '../font-list-loader';
 import { FontCatalog } from '../../core/font-catalog';
+import { FontLanguageIndex } from '../../core/font-language-index';
+import { scanFontLanguages } from '../font-language-scanner';
+import { FontViewer } from '../font-viewer';
+import { queryFontViewerElements } from '../font-viewer-elements';
+import { FileSystemPreferencesRepository } from '../../repository/file-system-preferences';
+import { FavoriteFontsInteractorImpl } from '../../usecases/favorite-fonts-interactor';
 
 import type { CanvasInputController } from '../../controllers/canvas-input-interface';
 import type { KeyboardController } from '../../controllers/keyboard-interface';
@@ -206,9 +213,26 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // 内→外の Presenter self-wiring。Controller の後に attach することで、
       // selection イベント時に Tool の選択処理 → sidebar 同期の順を保つ
       // (fabric の listener は購読順に発火する)。
+      // フォントビューワー (モーダル)。選択結果はサイドバーの family 変更と同じ経路へ。
+      const languageIndex = new FontLanguageIndex();
+      // お気に入り (★)。設定ファイル (exe と同じフォルダ) の読み込みは fire-and-forget
+      const favorites = new FavoriteFontsInteractorImpl(new FileSystemPreferencesRepository(), ui);
+      void favorites.load();
+      const fontViewer = new FontViewer({
+        els: queryFontViewerElements(root),
+        openButton: els.font.openViewer,
+        catalog,
+        languageIndex,
+        favorites,
+        getTextWritingMode: () => currentWritingMode(els),
+        getCurrentFamily: () => els.font.family.value,
+        onPick: (family, style) => sidebarController.selectFontFamily(family, style),
+      });
+
       const presenters = [
         new SidebarPresenter({ canvas, els, catalog }),
         new AnchorOverlayPresenter({ state, selectCharTool, canvas }),
+        fontViewer,
       ] as const;
       presenters.forEach((p) => p.attach());
 
@@ -220,8 +244,12 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // ── 8. システムフォント列挙 ───────────────────────────────────────
       // 数百 ms かかるので await せず fire-and-forget。取得できたら select を
       // 差し替え、失敗時は index.html の既定 (Arial / Regular) がそのまま残る。
-      void loadSystemFonts(catalog).then((loaded) => {
-        if (loaded) refreshFontLists(els, catalog);
+      // 列挙できたらフォントビューワー用の対応言語解析をバックグラウンドで開始
+      // (初回は全フォントを読むので数十秒。結果は localStorage にキャッシュ)。
+      void loadSystemFonts(catalog).then((fonts) => {
+        if (!fonts) return;
+        refreshFontLists(els, catalog);
+        void scanFontLanguages(languageIndex, fonts);
       });
 
       detach = (): void => {
