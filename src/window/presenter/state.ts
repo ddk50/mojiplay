@@ -172,6 +172,14 @@ export class State implements StateContract {
     return this.canvas.getObjects().map((o) => this.makeObjectHandle(o));
   }
 
+  isObjectAt(x: number, y: number): boolean {
+    // getBoundingRect(absolute=true) は viewport 変換を含まない world 座標の AABB
+    return this.canvas.getObjects().some((o) => {
+      const r = o.getBoundingRect(true, true);
+      return x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
+    });
+  }
+
   setActiveSelection(handles: ReadonlyArray<ObjectHandle>): void {
     const objs = handles.map((h) => (h as InternalHandle)._obj);
     this.canvas.discardActiveObject();

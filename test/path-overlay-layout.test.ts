@@ -8,6 +8,7 @@ import type { Mat2x3 } from '../src/window/core/path/coords';
 import { Path } from '../src/window/core/path/path';
 import type { PathSnapshot } from '../src/window/core/state-interface';
 import {
+  anchorsInScreenRect,
   computeOverlayLayout,
   hitTestAnchorAt,
   hitTestHandleAt,
@@ -130,5 +131,45 @@ describe('hitTestHandleAt', () => {
 
   test('ミスは null を返す', () => {
     expect(hitTestHandleAt(layout, 500, 500)).toBeNull();
+  });
+});
+
+describe('anchorsInScreenRect', () => {
+  const layout = computeOverlayLayout(
+    snap([
+      { type: 'M', to: { x: 10, y: 10 } },
+      { type: 'L', to: { x: 50, y: 10 } },
+      { type: 'L', to: { x: 30, y: 40 } },
+      { type: 'Z' },
+    ]),
+    IDENT,
+  );
+
+  test('矩形内のアンカーを返す', () => {
+    expect(anchorsInScreenRect(layout, { x0: 0, y0: 0, x1: 60, y1: 20 })).toEqual([0, 1]);
+  });
+
+  test('どちら向きの矩形でも同じ (正規化)', () => {
+    expect(anchorsInScreenRect(layout, { x0: 60, y0: 20, x1: 0, y1: 0 })).toEqual([0, 1]);
+  });
+
+  test('境界上も含む', () => {
+    expect(anchorsInScreenRect(layout, { x0: 30, y0: 40, x1: 30, y1: 40 })).toEqual([2]);
+  });
+
+  test('何も入らなければ空', () => {
+    expect(anchorsInScreenRect(layout, { x0: 100, y0: 100, x1: 200, y1: 200 })).toEqual([]);
+  });
+
+  test('viewport でズームしていても screen 座標で判定する', () => {
+    const zoomed = computeOverlayLayout(
+      snap([
+        { type: 'M', to: { x: 10, y: 10 } },
+        { type: 'L', to: { x: 50, y: 10 } },
+      ]),
+      [2, 0, 0, 2, 0, 0],
+    );
+    // world (10,10) / (50,10) → screen (20,20) / (100,20)
+    expect(anchorsInScreenRect(zoomed, { x0: 0, y0: 0, x1: 60, y1: 30 })).toEqual([0]);
   });
 });

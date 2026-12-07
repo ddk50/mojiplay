@@ -123,6 +123,12 @@ export interface State {
   /** 全 object 群。 */
   getAllObjects(): ReadonlyArray<ObjectHandle>;
 
+  /**
+   * world 座標 (x, y) にオブジェクトがあるか (bbox 判定、fabric の通常の当たり判定と同じ粒度)。
+   * 白矢印の範囲選択を「何も無い所からのドラッグ」だけで始めるために使う。
+   */
+  isObjectAt(x: number, y: number): boolean;
+
   /** 選択を設定。fabric の ActiveSelection 構築は State 側で。 */
   setActiveSelection(handles: ReadonlyArray<ObjectHandle>): void;
 

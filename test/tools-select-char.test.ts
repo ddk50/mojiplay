@@ -10,7 +10,8 @@
 // 検証する仕様:
 //   - アンカーをクリックしてドラッグ → 該当 PathCommand が更新される
 //   - ハンドルをクリックしてドラッグ → 該当ハンドルのみ更新される
-//   - 何もない所の pointerDown は 'pass' を返す (= fabric に処理を渡す)
+//   - パス本体 (bbox 内) の pointerDown は 'pass' を返す (= fabric に処理を渡す)
+//   - 何も無い所 (bbox 外) からのドラッグは範囲選択 (marquee)。ドラッグ無しはクリック扱い
 //   - hover 時のカーソル: handle → 'pointer', anchor → 'move', miss → ''
 //   - object:moving で snap (Alt 押下中はバイパス)
 //   - 複数アンカー選択 (Shift クリック / 軸ロック / moveSelectedAnchorsBy)
@@ -26,7 +27,11 @@ import { SelectCharTool } from '../src/window/usecases/tools/select-char-tool';
 import { toFabricPath } from '../src/window/presenter/path-adapter';
 import { pointer, NullFontProvider } from './fakes';
 
-async function setupWithPath(commands: ReadonlyArray<PathCommand>): Promise<{
+async function setupWithPath(
+  commands: ReadonlyArray<PathCommand>,
+  // パスの bbox (State.isObjectAt の判定に使う)。stub は bbox を自動計算しないので明示
+  size: { width: number; height: number } = { width: 0, height: 0 },
+): Promise<{
   state: State;
   fabricCanvas: FakeFabricCanvas;
 }> {
@@ -47,6 +52,8 @@ async function setupWithPath(commands: ReadonlyArray<PathCommand>): Promise<{
           scaleY: 1,
           angle: 0,
           pathOffset: { x: 0, y: 0 },
+          width: size.width,
+          height: size.height,
         },
       ],
     },
@@ -118,11 +125,14 @@ describe('SelectCharTool: anchor drag', () => {
     expect(commandsOf(state)[0]).toEqual({ type: 'M', to: { x: 115, y: 102 } });
   });
 
-  test('ミスクリックは pass を返して drag に入らない', async () => {
-    const { state } = await setupWithPath([
-      { type: 'M', to: { x: 100, y: 100 } },
-      { type: 'L', to: { x: 200, y: 100 } },
-    ]);
+  test('パス本体 (bbox 内) のミスクリックは pass を返して drag に入らない', async () => {
+    const { state } = await setupWithPath(
+      [
+        { type: 'M', to: { x: 100, y: 100 } },
+        { type: 'L', to: { x: 200, y: 100 } },
+      ],
+      { width: 200, height: 200 },
+    );
     const tool = new SelectCharTool();
 
     const result = tool.onPointerDown(pointer(50, 50), state);
@@ -395,28 +405,55 @@ describe('SelectCharTool: multi-anchor selection', () => {
     expect(tool.isDragging()).toBe(true);
   });
 
-  test('空きエリアの通常クリックで選択をクリアして pass を返す', async () => {
-    const { state } = await setupWithPath(makeTriangle());
+  test('パス本体 (bbox 内) の通常クリックで選択をクリアして pass を返す', async () => {
+    const { state } = await setupWithPath(makeTriangle(), { width: 100, height: 100 });
     const tool = new SelectCharTool();
 
     tool.onPointerDown(pointer(0, 0), state);
     tool.onPointerUp(pointer(0, 0), state);
     expect(tool.getSelectedAnchorIndices().size).toBe(1);
 
-    const result = tool.onPointerDown(pointer(500, 500), state);
+    const result = tool.onPointerDown(pointer(50, 40), state);
     expect(result).toBe('pass');
     expect(tool.getSelectedAnchorIndices().size).toBe(0);
   });
 
-  test('空きエリア + Shift では選択を保持して pass を返す', async () => {
-    const { state } = await setupWithPath(makeTriangle());
+  test('パス本体 + Shift では選択を保持して pass を返す', async () => {
+    const { state } = await setupWithPath(makeTriangle(), { width: 100, height: 100 });
     const tool = new SelectCharTool();
 
     tool.onPointerDown(pointer(0, 0), state);
     tool.onPointerUp(pointer(0, 0), state);
-    const result = tool.onPointerDown(pointer(500, 500, { shiftKey: true }), state);
+    const result = tool.onPointerDown(pointer(50, 40, { shiftKey: true }), state);
     expect(result).toBe('pass');
     expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0]));
+  });
+
+  test('空きエリアのクリック (ドラッグ無し) は選択クリア + パスの選択も解除', async () => {
+    const { state } = await setupWithPath(makeTriangle(), { width: 100, height: 100 });
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(0, 0), state);
+    tool.onPointerUp(pointer(0, 0), state);
+
+    expect(tool.onPointerDown(pointer(500, 500), state)).toBe('consumed');
+    tool.onPointerUp(pointer(501, 500), state); // 誤差程度の移動はクリック扱い
+    expect(tool.getSelectedAnchorIndices().size).toBe(0);
+    expect(state.getActivePath()).toBeNull();
+    expect(tool.isDragging()).toBe(false);
+  });
+
+  test('空きエリアの Shift クリック (ドラッグ無し) は選択もパスも保持', async () => {
+    const { state } = await setupWithPath(makeTriangle(), { width: 100, height: 100 });
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(0, 0), state);
+    tool.onPointerUp(pointer(0, 0), state);
+
+    tool.onPointerDown(pointer(500, 500, { shiftKey: true }), state);
+    tool.onPointerUp(pointer(500, 500, { shiftKey: true }), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0]));
+    expect(state.getActivePath()).not.toBeNull();
   });
 
   test('複数選択アンカーの drag で全アンカーを同じデルタで剛体移動できる', async () => {
@@ -507,5 +544,137 @@ describe('SelectCharTool: multi-anchor selection', () => {
 
     tool.clearSelectedAnchors();
     expect(tool.getSelectedAnchorIndices().size).toBe(0);
+  });
+});
+
+describe('SelectCharTool: 範囲選択 (marquee)', () => {
+  // anchor 0 (0,0) / 1 (100,0) / 2 (50,100)。bbox は (0,0)-(100,100)
+  function makeTriangle(): PathCommand[] {
+    return [
+      { type: 'M', to: { x: 0, y: 0 } },
+      { type: 'L', to: { x: 100, y: 0 } },
+      { type: 'L', to: { x: 50, y: 100 } },
+      { type: 'Z' },
+    ];
+  }
+  const setup = () => setupWithPath(makeTriangle(), { width: 100, height: 100 });
+
+  test('何も無い所からドラッグすると囲んだアンカーだけ選択される', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+
+    expect(tool.onPointerDown(pointer(-20, -20), state)).toBe('consumed');
+    expect(tool.isDragging()).toBe(true);
+    tool.onPointerMove(pointer(120, 20), state);
+    expect(tool.getMarqueeRect()).toEqual({ x0: -20, y0: -20, x1: 120, y1: 20 });
+    tool.onPointerUp(pointer(120, 20), state);
+
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0, 1]));
+    expect(tool.getMarqueeRect()).toBeNull();
+    expect(tool.isDragging()).toBe(false);
+    expect(state.getActivePath()).not.toBeNull();
+  });
+
+  test('右下から左上へのドラッグでも選択できる', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(120, 120), state);
+    tool.onPointerMove(pointer(40, 50), state);
+    tool.onPointerUp(pointer(40, 50), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([2]));
+  });
+
+  test('ドラッグ中から囲んだアンカーが選択表示される (離す前に分かる)', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(10, 10), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0]));
+    tool.onPointerMove(pointer(120, 10), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0, 1]));
+    tool.onPointerMove(pointer(10, 10), state); // 戻すと外れる
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0]));
+  });
+
+  test('Shift なしの範囲選択は既存の選択を置き換える', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+    tool.onPointerDown(pointer(50, 100), state); // anchor 2 をクリック選択
+    tool.onPointerUp(pointer(50, 100), state);
+
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(10, 10), state);
+    tool.onPointerUp(pointer(10, 10), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0]));
+  });
+
+  test('Shift+範囲選択は既存の選択に追加する', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+    tool.onPointerDown(pointer(50, 100), state);
+    tool.onPointerUp(pointer(50, 100), state);
+
+    tool.onPointerDown(pointer(-20, -20, { shiftKey: true }), state);
+    tool.onPointerMove(pointer(10, 10, { shiftKey: true }), state);
+    tool.onPointerUp(pointer(10, 10, { shiftKey: true }), state);
+    expect(tool.getSelectedAnchorIndices()).toEqual(new Set([0, 2]));
+  });
+
+  test('範囲選択はパスを変更せず、履歴にも積まない', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+    const before = commandsOf(state);
+
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(120, 120), state);
+    tool.onPointerUp(pointer(120, 120), state);
+
+    expect(commandsOf(state)).toEqual(before);
+    expect(state.linearizeHistory()).toHaveLength(0);
+  });
+
+  test('範囲選択したアンカーは、どれか 1 つを掴んでまとめて動かせる', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(120, 20), state);
+    tool.onPointerUp(pointer(120, 20), state); // anchor 0, 1 を選択
+
+    tool.onPointerDown(pointer(100, 0), state); // anchor 1 を掴む
+    tool.onPointerMove(pointer(110, 30), state);
+    tool.onPointerUp(pointer(110, 30), state);
+
+    const cmds = commandsOf(state);
+    expect(cmds[0]).toEqual({ type: 'M', to: { x: 10, y: 30 } });
+    expect(cmds[1]).toEqual({ type: 'L', to: { x: 110, y: 30 } });
+    expect(cmds[2]).toEqual({ type: 'L', to: { x: 50, y: 100 } }); // 選択外は不変
+    expect(state.linearizeHistory()).toHaveLength(1); // まとめて 1 回の undo
+  });
+
+  test('範囲選択したアンカーは矢印キーでもまとめて動く', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(120, 20), state);
+    tool.onPointerUp(pointer(120, 20), state);
+    tool.moveSelectedAnchorsBy(state, 0, 5);
+
+    const cmds = commandsOf(state);
+    expect(cmds[0]).toEqual({ type: 'M', to: { x: 0, y: 5 } });
+    expect(cmds[1]).toEqual({ type: 'L', to: { x: 100, y: 5 } });
+  });
+
+  test('ツール切替 (deactivate) で範囲選択は破棄される', async () => {
+    const { state } = await setup();
+    const tool = new SelectCharTool();
+    tool.onPointerDown(pointer(-20, -20), state);
+    tool.onPointerMove(pointer(50, 50), state);
+    tool.onDeactivate(state);
+    expect(tool.getMarqueeRect()).toBeNull();
+    expect(tool.isDragging()).toBe(false);
   });
 });

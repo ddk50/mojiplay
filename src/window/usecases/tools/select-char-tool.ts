@@ -2,6 +2,8 @@
 //
 // 役割:
 //   - アウトライン化済 fabric.Path のアンカー / ベジェハンドルを掴んでドラッグ移動
+//   - アンカーの複数選択: Shift+クリック、または何も無い所からのドラッグで範囲選択
+//     (marquee、Shift で追加)。選択中アンカーのどれかを掴んで動かすと全部まとめて動く
 //   - 何にもヒットしない時はホストの選択 (= パス全体ドラッグ) に道を譲る
 //   - ホバー時にアンカー/ハンドル上ならカーソルを切替
 //   - パス全体ドラッグ中はグリッドスナップ (Alt で一時バイパス)
@@ -17,9 +19,11 @@ import type { Point, HandleRef } from '../../core/path/types';
 import { Path } from '../../core/path/path';
 import { worldDeltaToPathLocalDelta } from '../../core/path/coords';
 import {
+  anchorsInScreenRect,
   computeOverlayLayout,
   hitTestAnchorAt,
   hitTestHandleAt,
+  type ScreenRect,
 } from '../../core/path/overlay-layout';
 import type {
   Tool,
@@ -55,7 +59,20 @@ type SelectCharDragState =
       readonly handle: HandleRef;
       readonly startWorld: Point;
       readonly originalPath: Path;
+    }
+  | {
+      // 範囲選択 (marquee)。スクリーン座標で矩形を持ち、囲んだアンカーを選択する。
+      // パスは変更しないので history には乗らない (選択は camera 層)。
+      readonly kind: 'marquee';
+      readonly startScreen: { readonly x: number; readonly y: number };
+      current: { x: number; y: number };
+      // Shift 開始なら開始時の選択に追加 (baseSelection = 開始時の選択)、そうでなければ置き換え
+      readonly additive: boolean;
+      readonly baseSelection: ReadonlySet<number>;
     };
+
+// これ未満の移動で離したら「ドラッグ」ではなく「空きエリアのクリック」とみなす (screen px)
+const MARQUEE_CLICK_TOLERANCE = 3;
 
 export class SelectCharTool implements Tool {
   readonly descriptor: ToolDescriptor = {
@@ -81,6 +98,13 @@ export class SelectCharTool implements Tool {
 
   isDragging(): boolean {
     return this.drag !== null;
+  }
+
+  /** 範囲選択中の矩形 (screen 座標)。AnchorOverlayPresenter が描画する。非ドラッグ時は null。 */
+  getMarqueeRect(): ScreenRect | null {
+    if (this.drag?.kind !== 'marquee') return null;
+    const { startScreen: s, current: c } = this.drag;
+    return { x0: s.x, y0: s.y, x1: c.x, y1: c.y };
   }
 
   // 現在選択中のアンカー index 集合。app.ts の drawAnchorOverlay が
@@ -195,8 +219,22 @@ export class SelectCharTool implements Tool {
       return 'consumed';
     }
 
-    // 空きエリアクリック: shift なら選択保持、通常なら選択クリア。
-    // どちらでも 'pass' を返してパス全体ドラッグに道を譲る。
+    // 何も無い所 (どのオブジェクトの bbox にも入らない) → 範囲選択を開始。
+    // ドラッグせずに離したら pointerUp で「空きエリアのクリック」として扱う。
+    if (!state.isObjectAt(e.worldX, e.worldY)) {
+      this.drag = {
+        kind: 'marquee',
+        startScreen: { x: e.screenX, y: e.screenY },
+        current: { x: e.screenX, y: e.screenY },
+        additive: e.shiftKey,
+        baseSelection: e.shiftKey ? new Set(this.selectedAnchors) : new Set(),
+      };
+      this.dragPath = path;
+      return 'consumed';
+    }
+
+    // パス本体 / 他のオブジェクトの上: shift なら選択保持、通常なら選択クリア。
+    // どちらでも 'pass' を返してパス全体ドラッグ / fabric の選択に道を譲る。
     if (!e.shiftKey && this.selectedAnchors.size > 0) {
       this.selectedAnchors.clear();
       state.requestRerender();
@@ -205,11 +243,23 @@ export class SelectCharTool implements Tool {
   }
 
   onPointerMove(e: PointerInput, state: State): void {
-    if (this.drag && this.dragPath) {
+    if (this.drag?.kind === 'marquee' && this.dragPath) {
+      this.drag.current = { x: e.screenX, y: e.screenY };
+      // ドラッグ中も囲んだアンカーを即座に選択表示 (離す前に結果が見える)
+      const layout = computeOverlayLayout(this.dragPath.snapshot(), state.getViewportMatrix());
+      this.selectedAnchors = new Set([
+        ...this.drag.baseSelection,
+        ...anchorsInScreenRect(layout, this.getMarqueeRect()!),
+      ]);
+      state.requestRerender();
+      return;
+    }
+    const drag = this.drag;
+    if (drag && drag.kind !== 'marquee' && this.dragPath) {
       const path = this.dragPath;
       const snapshot = path.snapshot();
-      const cumWorldDx = e.worldX - this.drag.startWorld.x;
-      const cumWorldDy = e.worldY - this.drag.startWorld.y;
+      const cumWorldDx = e.worldX - drag.startWorld.x;
+      const cumWorldDy = e.worldY - drag.startWorld.y;
       const cumLocal = worldDeltaToPathLocalDelta(
         { x: cumWorldDx, y: cumWorldDy },
         snapshot.pathMatrix,
@@ -231,13 +281,13 @@ export class SelectCharTool implements Tool {
 
       // 累積 delta を original から再適用 (= 毎フレーム original snapshot 起点)。
       // この設計により Shift 軸ロックの mid-drag 切替で破綻しない。
-      let updated: Path = this.drag.originalPath;
-      if (this.drag.kind === 'anchors') {
-        for (const idx of this.drag.anchorIndices) {
+      let updated: Path = drag.originalPath;
+      if (drag.kind === 'anchors') {
+        for (const idx of drag.anchorIndices) {
           updated = updated.moveAnchor(idx, dxLocal, dyLocal);
         }
       } else {
-        updated = updated.moveHandle(this.drag.handle, dxLocal, dyLocal);
+        updated = updated.moveHandle(drag.handle, dxLocal, dyLocal);
       }
       path.setPath(updated);
       state.requestRerender();
@@ -261,7 +311,24 @@ export class SelectCharTool implements Tool {
     }
   }
 
-  onPointerUp(_e: PointerInput, state: State): void {
+  onPointerUp(e: PointerInput, state: State): void {
+    if (this.drag?.kind === 'marquee') {
+      const { startScreen, baseSelection, additive } = this.drag;
+      this.drag = null;
+      this.dragPath = null;
+      const moved = Math.hypot(e.screenX - startScreen.x, e.screenY - startScreen.y);
+      if (moved < MARQUEE_CLICK_TOLERANCE) {
+        // ドラッグしていない = 空きエリアのクリック。従来どおり (fabric に渡していた頃と同じ)
+        // 選択解除。Shift クリックなら選択を保持する。
+        this.selectedAnchors = new Set(baseSelection);
+        if (!additive) {
+          this.selectedAnchors.clear();
+          state.setActiveSelection([]);
+        }
+      }
+      state.requestRerender();
+      return;
+    }
     if (!this.drag || !this.dragPath) return;
     const p = this.dragPath;
     const before = this.beforeSnapshot;
