@@ -54,7 +54,7 @@ export interface CanvasMouseDownInput {
 // - id:      currentMode キーと同じ識別子 ('select-group' 等)
 // - label:   button の title (= ツールチップ) に表示する人間可読ラベル
 // - iconSvg: button.innerHTML に流す SVG (or 任意の HTML) 文字列。renderer の
-//            CSS class (tool-icon, outline-arrow, pen-icon, pen-nib 等) を参照
+//            CSS class (tool-icon 等) を参照
 //            するのは許容 (public/style.css 側で定義済の package である前提)
 //
 // 依存方向: tool → renderer の一方通行。tool が UI 表現の文字列を自己完結で

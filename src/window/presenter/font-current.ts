@@ -22,7 +22,7 @@ export function currentFontStyle(els: SidebarElements): {
 
 /** サイドバーの「組み方向」。Text ツールの生成とフォントビューワーの初期プレビューで共有。 */
 export function currentWritingMode(els: SidebarElements): WritingMode {
-  return els.font.writingMode.value === 'vertical' ? 'vertical' : 'horizontal';
+  return els.font.writingMode.vertical.checked ? 'vertical' : 'horizontal';
 }
 
 export function currentTextProps(els: SidebarElements): TextCreateProps {

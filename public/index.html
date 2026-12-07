@@ -100,11 +100,33 @@
                 <input id="drawing-font-size" type="number" value="72" min="8" max="400" step="1" />
                 <label for="drawing-font-color">カラー</label>
                 <input id="drawing-font-color" type="color" value="#000000" />
-                <label for="drawing-text-writing-mode">組み方向</label>
-                <select id="drawing-text-writing-mode" title="新しく入力するテキストの組み方向">
-                  <option value="horizontal" selected>横書き</option>
-                  <option value="vertical">縦書き</option>
-                </select>
+                <span class="sidebar-label" id="drawing-writing-mode-label">組み方向</span>
+                <div
+                  class="ui-chip-grid"
+                  role="radiogroup"
+                  aria-labelledby="drawing-writing-mode-label"
+                  title="新しく入力するテキストの組み方向"
+                >
+                  <label class="ui-chip">
+                    <input
+                      id="drawing-writing-mode-horizontal"
+                      type="radio"
+                      name="drawing-writing-mode"
+                      value="horizontal"
+                      checked
+                    />
+                    <span class="ui-chip-mark" aria-hidden="true"></span>横書き
+                  </label>
+                  <label class="ui-chip">
+                    <input
+                      id="drawing-writing-mode-vertical"
+                      type="radio"
+                      name="drawing-writing-mode"
+                      value="vertical"
+                    />
+                    <span class="ui-chip-mark" aria-hidden="true"></span>縦書き
+                  </label>
+                </div>
               </div>
 
               <div id="drawing-section-transform" class="sidebar-section">
@@ -129,10 +151,12 @@
                 title="白矢印 / 黒矢印での移動時、グリッドに吸着します (Alt で一時バイパス)"
               >
                 <div class="sidebar-section-title">スナップ</div>
-                <label class="sidebar-checkbox" for="drawing-snap-enabled">
-                  <input id="drawing-snap-enabled" type="checkbox" checked />
-                  <span>有効</span>
-                </label>
+                <div class="ui-chip-grid">
+                  <label class="ui-chip">
+                    <input id="drawing-snap-enabled" type="checkbox" checked />
+                    <span class="ui-chip-mark" aria-hidden="true"></span>スナップ有効
+                  </label>
+                </div>
                 <label for="drawing-snap-pitch">グリッド</label>
                 <input id="drawing-snap-pitch" type="number" value="8" min="1" max="64" step="1" />
                 <label for="drawing-snap-threshold">閾値</label>
@@ -184,22 +208,17 @@
               <span id="drawing-fv-size-label" class="fv-size-label">48px</span>
               <input id="drawing-fv-size" type="range" min="12" max="200" step="1" value="48" />
             </div>
-            <div id="drawing-fv-preview-mode" class="fv-toggle-grid fv-mode-grid">
+            <div id="drawing-fv-preview-mode" class="ui-chip-grid fv-mode-grid">
               <button
-                class="fv-toggle"
+                class="ui-chip"
                 type="button"
                 data-mode="horizontal"
                 title="横書きでプレビュー"
               >
-                <span class="fv-toggle-mark" aria-hidden="true"></span>横書き
+                <span class="ui-chip-mark" aria-hidden="true"></span>横書き
               </button>
-              <button
-                class="fv-toggle"
-                type="button"
-                data-mode="vertical"
-                title="縦書きでプレビュー"
-              >
-                <span class="fv-toggle-mark" aria-hidden="true"></span>縦書き
+              <button class="ui-chip" type="button" data-mode="vertical" title="縦書きでプレビュー">
+                <span class="ui-chip-mark" aria-hidden="true"></span>縦書き
               </button>
             </div>
 
@@ -211,17 +230,17 @@
               <div class="fv-group-head">
                 <span class="fv-group-icon" aria-hidden="true">★</span>お気に入り
               </div>
-              <div class="fv-toggle-grid">
+              <div class="ui-chip-grid">
                 <button
                   id="drawing-fv-favorites-only"
-                  class="fv-toggle"
+                  class="ui-chip"
                   type="button"
                   aria-pressed="false"
                   title="★ を付けたフォントだけを表示"
                 >
-                  <span class="fv-toggle-mark" aria-hidden="true"></span>お気に入りのみ<span
+                  <span class="ui-chip-mark" aria-hidden="true"></span>お気に入りのみ<span
                     id="drawing-fv-favorites-count"
-                    class="fv-toggle-count"
+                    class="ui-chip-count"
                   ></span>
                 </button>
               </div>
@@ -237,8 +256,8 @@
                 </svg>
                 言語
               </div>
-              <div id="drawing-fv-presets" class="fv-toggle-grid"></div>
-              <div id="drawing-fv-languages" class="fv-toggle-grid"></div>
+              <div id="drawing-fv-presets" class="ui-chip-grid"></div>
+              <div id="drawing-fv-languages" class="ui-chip-grid"></div>
               <div class="fv-hint">クリックで ✓ 対応 → ✕ 除外 → 指定なし</div>
               <div id="drawing-fv-scan-status" class="fv-scan-status"></div>
             </div>
@@ -247,7 +266,7 @@
               <div class="fv-group-head">
                 <span class="fv-group-icon fv-group-icon-text" aria-hidden="true">Aa</span>スタイル
               </div>
-              <div id="drawing-fv-styles" class="fv-toggle-grid"></div>
+              <div id="drawing-fv-styles" class="ui-chip-grid"></div>
               <div class="fv-hint">
                 選んだ書体を全部持つフォントだけ表示 (プレビューもその書体で)
               </div>

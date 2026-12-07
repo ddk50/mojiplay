@@ -18,8 +18,11 @@ export interface FontSectionElements {
   readonly style: HTMLSelectElement;
   readonly size: HTMLInputElement;
   readonly color: HTMLInputElement;
-  /** 新規テキストの組み方向 (horizontal / vertical)。生成時に読むだけ。 */
-  readonly writingMode: HTMLSelectElement;
+  /** 新規テキストの組み方向のラジオ (横書き / 縦書き)。生成時に読むだけ。見た目はトグルチップ (.ui-chip)。 */
+  readonly writingMode: {
+    readonly horizontal: HTMLInputElement;
+    readonly vertical: HTMLInputElement;
+  };
 }
 
 export interface TransformSectionElements {
