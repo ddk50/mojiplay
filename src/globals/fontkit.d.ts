@@ -35,6 +35,8 @@ declare global {
       readonly descent: number;
       readonly postscriptName: string;
       readonly familyName: string;
+      /** OS/2 テーブル (無いフォントもある)。codePageRange は [range1, range2]。 */
+      readonly 'OS/2'?: { readonly codePageRange?: unknown };
       glyphForCodePoint(codePoint: number): Glyph | null;
       // フォントに該当コードポイントのグリフが存在するかどうか。
       // false のとき glyphForCodePoint は .notdef (豆腐表示) を返すので、

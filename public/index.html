@@ -86,6 +86,12 @@
                 <select id="drawing-font-family">
                   <option value="Arial">Arial</option>
                 </select>
+                <button
+                  id="drawing-btn-font-viewer"
+                  title="フォントを見比べて選ぶ (対応言語で絞り込み)"
+                >
+                  フォントビューワーを開く
+                </button>
                 <label for="drawing-font-style">スタイル</label>
                 <select id="drawing-font-style">
                   <option value="400|normal">Regular</option>
@@ -156,6 +162,118 @@
             </div>
           </div>
         </div>
+
+        <!-- フォントビューワー (モーダル)。Google Fonts 風: 左 = プレビュー設定 + フィルタ、
+             右 = 検索 + 一覧。中身の生成と挙動は presenter/font-viewer.ts。 -->
+        <dialog id="drawing-font-viewer" class="font-viewer" aria-label="フォントビューワー">
+          <aside class="fv-side">
+            <div class="fv-side-head">
+              <button id="drawing-fv-reset" class="fv-link" type="button">すべてリセット</button>
+              <button id="drawing-fv-close" class="fv-icon-btn" type="button" title="閉じる (Esc)">
+                ×
+              </button>
+            </div>
+
+            <div class="fv-side-title">プレビュー</div>
+            <textarea
+              id="drawing-fv-preview-text"
+              rows="3"
+              placeholder="プレビューする文字 (空なら各フォントの言語に合わせた例文)"
+            ></textarea>
+            <div class="fv-size-row">
+              <span id="drawing-fv-size-label" class="fv-size-label">48px</span>
+              <input id="drawing-fv-size" type="range" min="12" max="200" step="1" value="48" />
+            </div>
+            <div id="drawing-fv-preview-mode" class="fv-toggle-grid fv-mode-grid">
+              <button
+                class="fv-toggle"
+                type="button"
+                data-mode="horizontal"
+                title="横書きでプレビュー"
+              >
+                <span class="fv-toggle-mark" aria-hidden="true"></span>横書き
+              </button>
+              <button
+                class="fv-toggle"
+                type="button"
+                data-mode="vertical"
+                title="縦書きでプレビュー"
+              >
+                <span class="fv-toggle-mark" aria-hidden="true"></span>縦書き
+              </button>
+            </div>
+
+            <div class="fv-divider"></div>
+
+            <div class="fv-side-title">フィルター</div>
+
+            <div class="fv-group">
+              <div class="fv-group-head">
+                <span class="fv-group-icon" aria-hidden="true">★</span>お気に入り
+              </div>
+              <div class="fv-toggle-grid">
+                <button
+                  id="drawing-fv-favorites-only"
+                  class="fv-toggle"
+                  type="button"
+                  aria-pressed="false"
+                  title="★ を付けたフォントだけを表示"
+                >
+                  <span class="fv-toggle-mark" aria-hidden="true"></span>お気に入りのみ<span
+                    id="drawing-fv-favorites-count"
+                    class="fv-toggle-count"
+                  ></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="fv-group">
+              <div class="fv-group-head">
+                <svg class="fv-group-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path
+                    d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"
+                  />
+                </svg>
+                言語
+              </div>
+              <div id="drawing-fv-presets" class="fv-toggle-grid"></div>
+              <div id="drawing-fv-languages" class="fv-toggle-grid"></div>
+              <div class="fv-hint">クリックで ✓ 対応 → ✕ 除外 → 指定なし</div>
+              <div id="drawing-fv-scan-status" class="fv-scan-status"></div>
+            </div>
+
+            <div class="fv-group">
+              <div class="fv-group-head">
+                <span class="fv-group-icon fv-group-icon-text" aria-hidden="true">Aa</span>スタイル
+              </div>
+              <div id="drawing-fv-styles" class="fv-toggle-grid"></div>
+              <div class="fv-hint">
+                選んだ書体を全部持つフォントだけ表示 (プレビューもその書体で)
+              </div>
+            </div>
+          </aside>
+
+          <section class="fv-main">
+            <div class="fv-main-head">
+              <input
+                id="drawing-fv-search"
+                class="fv-search"
+                type="text"
+                placeholder="フォントを検索"
+                autocomplete="off"
+              />
+            </div>
+            <div class="fv-chips-row">
+              <div id="drawing-fv-chips" class="fv-chips"></div>
+              <button id="drawing-fv-clear" class="fv-link" type="button">
+                フィルターをクリア
+              </button>
+            </div>
+            <div id="drawing-fv-count" class="fv-count"></div>
+            <div id="drawing-fv-list" class="fv-list" role="listbox"></div>
+          </section>
+        </dialog>
       </div>
     </div>
 

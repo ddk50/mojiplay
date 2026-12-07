@@ -39,7 +39,7 @@ top-level は **runtime context (どの process / world で動くか)** で 3 �
 src/
 ├── host/                        # MAIN PROCESS (Node)
 │   ├── main.ts                  # entry: BrowserWindow / app lifecycle / close guard
-│   └── ipc.ts                   # ipcMain.handle x16 を集約 (IPC 入口)
+│   └── ipc.ts                   # ipcMain.handle x18 を集約 (IPC 入口)
 ├── preload.ts                   # RENDERER / isolated world (contextBridge + ipcRenderer.invoke = IPC 出口)
 ├── window/                      # RENDERER / main world (アプリ本体)
 │   ├── renderer.ts              # entry / Composition Root (DI のみ)
@@ -126,7 +126,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 - 現状 Sidebar は **選択 (fabric selection イベント) にしか反応しない**。mode 変更は誰にも通知されないので、mode に応じた出し分けを足すには State 側に通知経路を足すのが先 (Controller から Presenter を蹴らない)
 - `keyboard.ts` の `isTextFieldFocused()` は **領域を区別しない**「どこかの input/select/textarea に focus」判定 (旧名 `isToolbarInput` は誤称だった)
 
-**Sidebar の DOM 取得規約** (`window.electronIPC` の 4 ファイル規約と同型):
+**Sidebar の DOM 取得規約** (`window.electronIPC` の 5 ファイル規約と同型):
 
 - サイドバー配下の DOM を引いてよいのは **`presenter/sidebar-elements.ts` の `querySidebarElements(root)` だけ**。mount 時に 1 回だけ実行し、全要素を fail-fast 検証 (`as HTMLInputElement` の裸キャストを新規に書かない)
 - consumer (`controllers/sidebar.ts` / `presenter/sidebar.ts` / `presenter/font-current.ts` / `presenter/sidebar-font-list.ts`) は `SidebarElements` を **DI で受け取る**。自前で `getElementById` しない
@@ -156,7 +156,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 
 各 Controller は `xxx-interface.ts` + `xxx.ts` の 2 ファイル組。consumer は interface 側に依存。`attach()` / `detach()` は self-wiring。
 
-**Controller の canvas アクセス規約** (`window.electronIPC` の 4 ファイル規約と同型):
+**Controller の canvas アクセス規約** (`window.electronIPC` の 5 ファイル規約と同型):
 
 - `fabric.Canvas` を持ってよい Controller は **`canvas-input` (イベント配線 + 座標変換) と `view` (リサイズ) のみ**。用途もその 2 つに限定
 - 状態の読み取り・変更 (選択有無 / IText 編集中判定 / 編集確定など) は全 Controller が **State API 経由** (`getActiveObjects()` / `isEditingText()` / `exitTextEditing()` 等)。`canvas.getActiveObject()` の直接参照を新規に書かない
@@ -213,6 +213,16 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - **`ObjectId` は pure ULID** (branded string)、type 情報は `data.type` に分離。`monotonicFactory` (同 ms 内に複数発行されるため必須)
 - **`History` データ構造**: 固定長 ring buffer + 論理 cursor、上限 100
 
+## ユーザー設定 (mojiplay-preferences.json)
+
+お気に入りフォント (フォントビューワーの ★) など、**.mply とは独立したユーザーの好み**。`.mply` を開き直しても保持される (ドキュメントに入れない)。
+
+- 保存先: **portable exe と同じフォルダ** (`PORTABLE_EXECUTABLE_DIR`)。`%APPDATA%` は隠しフォルダでバックアップから漏れやすいため。unpacked は exe のフォルダ、`npm start` は userData
+- 経路: `core/preferences.ts` (形式・未知キー保持) → `repository/file-system-preferences.ts` → IPC `load-preferences` / `save-preferences` (`host/ipc.ts`、tmp + rename の atomic 書き込み)
+- `usecases/favorite-fonts-interactor.ts` が ★ を保持。**読み込み完了前 / 読み込み失敗時は保存しない** (未読・壊れたファイルを上書きして消さない)
+
+フォントビューワー (`presenter/font-viewer.ts`) の対応言語判定は `core/font-language.ts` (グリフ有無 + OS/2 コードページ)、解析結果は localStorage キャッシュ (`presenter/font-language-scanner.ts`、作り直せるデータなので localStorage で可)。
+
 ## 永続化 (.mply)
 
 形式: `{ "format": "mojiplay", "version": 1, "canvas": canvas.toJSON(['data']) }`
@@ -239,7 +249,7 @@ Jest + ts-jest、`test/` 配下。
 
 - 新しい tool / use case に fabric / DOM / Electron を直接 import しない (= State / Port 経由)
 - `window/controllers/` では fabric/DOM 直接 OK だが business logic は書かず State / Use Case に dispatch
-- `window.electronIPC` 直叩きを新規に書かない (= HostShell port 経由)。`window.electronIPC` を触っていいのは `presenter/electron-host-shell.ts` / `presenter/ui-port-impl.ts` / `presenter/logger.ts` / `repository/file-system-document.ts` の 4 ファイルのみ
+- `window.electronIPC` 直叩きを新規に書かない (= HostShell port 経由)。`window.electronIPC` を触っていいのは `presenter/electron-host-shell.ts` / `presenter/ui-port-impl.ts` / `presenter/logger.ts` / `repository/file-system-document.ts` / `repository/file-system-preferences.ts` の 5 ファイルのみ
 - 移動 / 選択 / スナップは `fabric.Text` 特有フィールドではなく汎用プロパティ (`target.left/top/angle`) に対して書く
 - `data` にテキスト専用フィールドを足さない
 - UX 慣習は Illustrator / Photoshop / Figma に倣う (Alt で一時制約解除、Cmd+Shift+O でアウトライン化など)

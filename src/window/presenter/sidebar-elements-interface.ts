@@ -13,6 +13,8 @@
 export interface FontSectionElements {
   readonly section: HTMLElement;
   readonly family: HTMLSelectElement;
+  /** 「フォントビューワーを開く」ボタン (挙動は presenter/font-viewer.ts が self-wiring)。 */
+  readonly openViewer: HTMLButtonElement;
   readonly style: HTMLSelectElement;
   readonly size: HTMLInputElement;
   readonly color: HTMLInputElement;

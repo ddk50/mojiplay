@@ -14,10 +14,31 @@
 //    success/reason DTO で渡し、Use Case 層の domain 型への翻訳は
 //    repository/file-system-document.ts が担う。
 
-import { ipcMain, BrowserWindow, dialog, clipboard, nativeImage } from 'electron';
+import { app, ipcMain, BrowserWindow, dialog, clipboard, nativeImage } from 'electron';
 import * as fs from 'fs';
 import log from 'electron-log';
-import type { IpcSaveResult, IpcOpenResult, IpcDiscardChoice } from '../electron-ipc';
+import type {
+  IpcSaveResult,
+  IpcOpenResult,
+  IpcDiscardChoice,
+  IpcPreferencesLoadResult,
+} from '../electron-ipc';
+import {
+  readPreferencesFile,
+  resolvePreferencesPath,
+  writeFileAtomic,
+  writePreferencesFile,
+} from './preferences-file';
+
+/** 設定ファイルのパス (置き場所の規則は preferences-file.ts の resolvePreferencesPath)。 */
+function preferencesPath(): string {
+  return resolvePreferencesPath({
+    portableDir: process.env.PORTABLE_EXECUTABLE_DIR,
+    isPackaged: app.isPackaged,
+    exePath: app.getPath('exe'),
+    userDataPath: app.getPath('userData'),
+  });
+}
 
 // ── Close guard state ──
 // 'set-dirty' で renderer から dirty 値を受け取り、'app-close-response' で
@@ -104,11 +125,7 @@ export function registerIpcHandlers(): void {
 
   // ── ドキュメント保存 / 読み込み ──
 
-  // save-mply: 上書き保存は **必ず tmp + rename** で atomic に行う。
-  // 直接 writeFile は書き込み中のクラッシュ / 電源断 / disk full で旧ファイルが
-  // 半端な状態で破壊されるリスクがあるため禁止。POSIX rename(2) / Windows
-  // MoveFileEx は同一ファイルシステム内で atomic = 旧ファイルか新ファイルの
-  // いずれかしか観測されない。
+  // save-mply: 上書き保存は **必ず tmp + rename** で atomic に行う (writeFileAtomic)。
   ipcMain.handle(
     'save-mply',
     async (_event, json: string, currentPath: string | null): Promise<IpcSaveResult> => {
@@ -122,20 +139,11 @@ export function registerIpcHandlers(): void {
         if (r.canceled || !r.filePath) return { success: false, reason: 'canceled' };
         filePath = r.filePath;
       }
-      // tmp 名は process.pid + Date.now() で同時保存衝突を回避。
-      const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
       try {
-        fs.writeFileSync(tmpPath, json, 'utf-8');
-        fs.renameSync(tmpPath, filePath);
+        writeFileAtomic(filePath, json);
         log.info(`[save-mply] saved: ${filePath} (${json.length} bytes)`);
         return { success: true, filePath };
       } catch (err) {
-        // 失敗時は tmp を片付ける (rename 前なら tmp が残る、rename 後なら tmp は無い)。
-        try {
-          fs.unlinkSync(tmpPath);
-        } catch {
-          /* tmp が無ければ無視 */
-        }
         log.error(`[save-mply] failed: ${(err as Error).message}`);
         return { success: false, reason: (err as Error).message };
       }
@@ -172,6 +180,21 @@ export function registerIpcHandlers(): void {
     };
     const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
     return (['save', 'discard', 'cancel'] as const)[r.response] ?? 'cancel';
+  });
+
+  // ── ユーザー設定 (お気に入りフォント等) ──
+
+  ipcMain.handle('load-preferences', (): IpcPreferencesLoadResult => {
+    const r = readPreferencesFile(preferencesPath());
+    if (!r.ok) log.error(`[load-preferences] failed (${r.filePath}): ${r.reason}`);
+    return r;
+  });
+
+  ipcMain.handle('save-preferences', (_event, json: string): IpcSaveResult => {
+    const filePath = preferencesPath();
+    const r = writePreferencesFile(filePath, json);
+    if (!r.success) log.error(`[save-preferences] failed (${filePath}): ${r.reason}`);
+    return r;
   });
 
   // ── Close guard 制御 ──

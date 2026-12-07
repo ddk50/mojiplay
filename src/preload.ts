@@ -27,6 +27,10 @@ const api: ElectronIPC = {
   },
   respondAppClose: (decision) => ipcRenderer.invoke('app-close-response', decision),
 
+  // ── ユーザー設定 ──
+  loadPreferences: () => ipcRenderer.invoke('load-preferences'),
+  savePreferences: (json) => ipcRenderer.invoke('save-preferences', json),
+
   log: {
     debug: (msg) => ipcRenderer.invoke('log', 'debug', msg),
     info: (msg) => ipcRenderer.invoke('log', 'info', msg),

@@ -110,6 +110,8 @@ export function attachSidebarChrome(sidebarRoot: HTMLElement): () => void {
     if (e.key !== 'Tab') return;
     // IText 編集中 / input or select focus 中は素通し (タブ移動を維持)
     const target = e.target as HTMLElement | null;
+    // モーダル (フォントビューワー) 内の Tab はフォーカス移動に使う
+    if (document.querySelector('dialog[open]')) return;
     if (target) {
       const tag = target.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
