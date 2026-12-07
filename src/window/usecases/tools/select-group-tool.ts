@@ -7,6 +7,8 @@
 // 任せる。展開は selection:created / selection:updated 後に host が呼ぶ
 // onSelectionChanged で行う。
 //
+// ドラッグ移動中はグリッドスナップ (白矢印と同じ GridSnap を共有、Alt で一時バイパス)。
+//
 // 中核ロジックは core/group-selection.ts の computeGroupExpansion (純粋関数)。
 // 本クラスは host 越しに ObjectHandle の取得 / 設定を行うだけ。
 
@@ -21,6 +23,7 @@ import type {
 } from './tool-interface';
 import type { State, ObjectHandle } from '../../core/state-interface';
 import selectGroupToolIcon from './icons/select-group-tool.svg';
+import { GridSnap } from './grid-snap';
 
 export class SelectGroupTool implements Tool {
   readonly descriptor: ToolDescriptor = {
@@ -28,6 +31,9 @@ export class SelectGroupTool implements Tool {
     label: 'グループ選択/移動 (黒矢印)',
     iconSvg: selectGroupToolIcon,
   };
+
+  /** @param snap 白矢印と共有するグリッドスナップ。 */
+  constructor(private readonly snap: GridSnap = new GridSnap()) {}
 
   onActivate(_state: State): void {
     /* no-op */
@@ -50,8 +56,8 @@ export class SelectGroupTool implements Tool {
     return false;
   }
 
-  onObjectMoving(_t: MovingTarget, _e: { altKey: boolean }, _state: State): void {
-    /* no-op */
+  onObjectMoving(target: MovingTarget, e: { altKey: boolean }, _state: State): void {
+    this.snap.apply(target, e);
   }
   onCanvasMouseDown(_e: CanvasMouseDownInput, _state: State): void {
     /* no-op */
