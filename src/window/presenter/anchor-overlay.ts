@@ -57,6 +57,12 @@ const HANDLE_CIRCLE_R = 4;
 const HANDLE_FILL = '#ffffff';
 const HANDLE_STROKE = '#0066ff';
 
+// 白矢印の範囲選択 (marquee)。黒矢印の範囲選択 (drawing-screen の fabric.Canvas
+// selectionColor / selectionBorderColor / selectionDashArray) と同じ見た目に揃える。
+const MARQUEE_FILL = 'rgba(0, 102, 255, 0.08)';
+const MARQUEE_STROKE = '#0066ff';
+const MARQUEE_DASH = [5, 3];
+
 export function drawAnchorOverlay(
   state: State,
   selectCharTool: SelectCharTool,
@@ -115,6 +121,22 @@ export function drawAnchorOverlay(
       selectedSet && selectedSet.has(a.anchorIndex) ? ANCHOR_SELECTED_FILL : ANCHOR_FILL;
     ctx.fillRect(a.sx - half, a.sy - half, ANCHOR_MARKER_PX, ANCHOR_MARKER_PX);
     ctx.strokeRect(a.sx - half, a.sy - half, ANCHOR_MARKER_PX, ANCHOR_MARKER_PX);
+  }
+
+  // Pass 4: 範囲選択の矩形 (select-char のドラッグ中のみ)
+  const marquee = mode === 'select-char' ? selectCharTool.getMarqueeRect() : null;
+  if (marquee) {
+    const x = Math.min(marquee.x0, marquee.x1);
+    const y = Math.min(marquee.y0, marquee.y1);
+    const w = Math.abs(marquee.x1 - marquee.x0);
+    const h = Math.abs(marquee.y1 - marquee.y0);
+    ctx.fillStyle = MARQUEE_FILL;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = MARQUEE_STROKE;
+    ctx.setLineDash(MARQUEE_DASH);
+    // 0.5 ずらしで 1px の線をくっきり
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.setLineDash([]);
   }
 
   ctx.restore();

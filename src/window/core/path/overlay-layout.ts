@@ -116,3 +116,22 @@ export function hitTestHandleAt(
   }
   return best;
 }
+
+/** スクリーン座標の矩形 (2 隅。どちら向きにドラッグしても良いよう正規化して使う)。 */
+export interface ScreenRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** 範囲選択 (marquee) に入ったアンカーの index 一覧。境界上も含む。 */
+export function anchorsInScreenRect(layout: OverlayScreenLayout, rect: ScreenRect): number[] {
+  const left = Math.min(rect.x0, rect.x1);
+  const right = Math.max(rect.x0, rect.x1);
+  const top = Math.min(rect.y0, rect.y1);
+  const bottom = Math.max(rect.y0, rect.y1);
+  return layout.anchors
+    .filter((a) => a.sx >= left && a.sx <= right && a.sy >= top && a.sy <= bottom)
+    .map((a) => a.anchorIndex);
+}

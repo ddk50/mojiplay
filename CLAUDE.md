@@ -169,7 +169,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 ### 5 モード (`state.getCurrentMode()`)
 
 - `select-group` (黒矢印) — 1 文字クリックで同 groupId 全体に展開
-- `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集
+- `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集。アンカーは Shift+クリック / 何も無い所 (どのオブジェクトの bbox にも入らない所) からのドラッグ (範囲選択) で複数選択し、まとめて移動
 - `text` — 空き領域クリックで IText 生成 (このモード中は既存 obj の selectable/evented を false に)
 - `pen-add` / `pen-remove` — アウトライン化済 path のアンカー追加 / 削除
 
