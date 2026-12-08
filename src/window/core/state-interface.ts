@@ -2,7 +2,7 @@
 //
 // State は「mojiplay のドキュメント層全体への操作 IF」を提供する一級概念。
 // Tool / app.ts / menu / sidebar はみな State 経由で fabric.Canvas を読み書きする。
-// 実装は renderer/state.ts の `class State implements StateContract` (alias)。
+// 実装は presenter/state.ts の `class State implements StateContract` (alias)。
 //
 // 設計方針:
 //   - 本ファイルは fabric / DOM 不知 (core/ 配下なので)
@@ -79,7 +79,7 @@ export interface TextCreateProps {
 export type Mode = 'select-group' | 'select-char' | 'text' | 'pen-add' | 'pen-remove';
 
 /** 選択中オブジェクトに一括適用するプロパティ (サイドバーの property 変更用)。
- *  fabric 不知の型として core/ に置く。実装側 (renderer/state.ts) で fabric props にマップ。 */
+ *  fabric 不知の型として core/ に置く。実装側 (presenter/state.ts) で fabric props にマップ。 */
 export interface SelectionProps {
   readonly fontFamily?: string;
   readonly fontSize?: number;
@@ -95,7 +95,7 @@ export interface SelectionProps {
  * mojiplay のドキュメント層への単一の操作 IF。
  *
  * Tool / app.ts / menu はみな State を受け取って操作する。State の concrete 実装
- * (renderer/state.ts) は fabric.Canvas を内部に保持し、本 interface のメソッドを
+ * (presenter/state.ts) は fabric.Canvas を内部に保持し、本 interface のメソッドを
  * fabric API に翻訳する。
  *
  * Phase A の責務範囲: ドキュメント (object 群) の CRUD / 履歴 / 永続化。camera 層
@@ -258,11 +258,21 @@ export interface State {
   removeActiveObjects(): void;
 
   /**
-   * 選択中の object を offset 分ずらして複製。新オブジェクトに objectId を発行、
-   * 同一 groupId の元 objects は同一の新 groupId にまとめる (= 単語性を保つ)。
-   * history に compound objectCreated を push、複製群を新 selection に。
+   * 選択中 object の snapshot を **世界座標で** 返す (選択無しなら空)。
+   * 複数選択 (fabric の ActiveSelection) の子は left/top が群中心相対になる癖を
+   * 実装側で吸収する。選択状態は呼び出し前後で変わらない。history は変えない。
    */
-  duplicateActiveObjects(offset: { x: number; y: number }): void;
+  getSelectedSnapshots(): ReadonlyArray<ObjectSnapshot>;
+
+  /**
+   * snapshot から object を構築して canvas に追加し、**追加後に撮り直した** snapshot を
+   * 返す (構築時の正規化を反映した値。objectCreated の after にはこちらを使う)。
+   * 構築できない種別は skip され、戻り値に含まれない。history は変えない (push は呼び手)。
+   */
+  addObjects(snapshots: ReadonlyArray<ObjectSnapshot>): ReadonlyArray<ObjectSnapshot>;
+
+  /** objectId で指定した object 群を選択に置き換える。見つからない id は無視。 */
+  selectObjectsById(ids: ReadonlyArray<ObjectId>): void;
 
   /** 全 object を選択。history は変えない (= camera 層)。 */
   selectAllObjects(): void;

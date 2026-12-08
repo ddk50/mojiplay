@@ -15,6 +15,7 @@ import { installFabricStub, FakeFabricCanvas } from './fabric-stub';
 installFabricStub();
 
 import { State } from '../src/window/presenter/state';
+import { duplicateSelection } from '../src/window/usecases/menu/duplicate-selection';
 import type { FontProvider, GlyphPathResult } from '../src/window/usecases/font-provider-interface';
 
 const OUTLINED_BORDER_COLOR = '#f59e0b';
@@ -170,12 +171,12 @@ describe('outlined path の選択枠スタイル (data.outlined から導出)', 
     expect(p.lockScalingFlip).toBe(true);
   });
 
-  test('duplicateActiveObjects の複製側にもスタイルが乗る', async () => {
+  test('duplicateSelection の複製側にもスタイルが乗る', async () => {
     const { state, canvas } = setup();
     await loadFixture(state, [outlinedPathFixture('path1')]);
     canvas.setActiveObject(canvas.getObjects()[0]);
 
-    state.duplicateActiveObjects({ x: 10, y: 10 });
+    duplicateSelection(state);
 
     const paths = getPaths(canvas);
     expect(paths).toHaveLength(2);
