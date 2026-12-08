@@ -11,6 +11,7 @@
 
 import type { State, Mode } from '../core/state-interface';
 import type { Tool } from '../usecases/tools/tool-interface';
+import { toCssCursor } from './tool-cursor';
 
 export function switchMode(state: State, tools: Record<Mode, Tool>, next: Mode): void {
   const prev = state.getCurrentMode();
@@ -19,4 +20,5 @@ export function switchMode(state: State, tools: Record<Mode, Tool>, next: Mode):
     tools[next].onActivate(state);
   }
   state.setMode(next);
+  state.setToolCursor(toCssCursor(tools[next].descriptor.cursor));
 }

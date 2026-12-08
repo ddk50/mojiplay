@@ -68,7 +68,17 @@ export interface ToolDescriptor {
   readonly id: string;
   readonly label: string;
   readonly iconSvg: string;
+  /** ツール選択中のキャンバス上のマウスカーソル。CSS への変換は presenter/tool-cursor.ts。 */
+  readonly cursor: ToolCursor;
 }
+
+// ツールのマウスカーソル指定 (iconSvg と同じく UI 表現を tool が自己完結で宣言する)。
+// - keyword: CSS 標準カーソル ('text' 等)。OS のカーソルの方が精度・見た目で勝るとき
+// - svg:     ツールアイコン風の自前カーソル。hotX / hotY はクリック点 (SVG の px 座標)。
+//            SVG は currentColor を使わず色を直書きする (カーソルには文字色の文脈が無い)
+export type ToolCursor =
+  | { readonly kind: 'keyword'; readonly value: string }
+  | { readonly kind: 'svg'; readonly svg: string; readonly hotX: number; readonly hotY: number };
 
 // ── ツール ──────────────────────────────────────────────────────────────
 

@@ -213,18 +213,18 @@ describe('SelectCharTool: hover cursor', () => {
     expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('move');
   });
 
-  test('空白上の hover でカーソルが空文字になる', async () => {
+  test('空白上の hover でカーソルが基本カーソルに戻る', async () => {
     const { state, fabricCanvas } = await setupWithPath(initial);
     const tool = new SelectCharTool();
     tool.onPointerMove(pointer(500, 500), state);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 
-  test('active path が無い時の hover でもカーソルが空文字になる', () => {
+  test('active path が無い時の hover でもカーソルが基本カーソルに戻る', () => {
     const { state, fabricCanvas } = setupNoPath();
     const tool = new SelectCharTool();
     tool.onPointerMove(pointer(10, 10), state);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 
   test('drag 中は hover ロジックを実行しない', async () => {
@@ -306,7 +306,7 @@ describe('SelectCharTool: deactivate', () => {
     expect(tool.isDragging()).toBe(true);
     tool.onDeactivate(state);
     expect(tool.isDragging()).toBe(false);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 
   test('deactivate でアンカー選択もクリアする', async () => {

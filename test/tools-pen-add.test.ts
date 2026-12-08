@@ -142,7 +142,7 @@ describe('PenAddTool: split + drag', () => {
     }
   });
 
-  test('hover でセグメント上は copy カーソル、外では空文字になる', async () => {
+  test('hover でセグメント上は copy カーソル、外では基本カーソルに戻る', async () => {
     const { state, fabricCanvas } = await setupWithPath([
       { type: 'M', to: { x: 0, y: 0 } },
       { type: 'L', to: { x: 100, y: 0 } },
@@ -153,7 +153,7 @@ describe('PenAddTool: split + drag', () => {
     expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('copy');
 
     tool.onPointerMove(pointer(50, 100), state);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 });
 

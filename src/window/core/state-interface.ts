@@ -114,8 +114,14 @@ export interface State {
   /** 描画要求 (canvas.requestRenderAll 相当)。 */
   requestRerender(): void;
 
-  /** upperCanvas のカーソル設定。空文字でデフォルトに戻す。 */
+  /** upperCanvas のカーソル設定 (hover / drag 中の一時的な上書き)。空文字で setToolCursor の基本カーソルに戻す。 */
   setCursor(c: string): void;
+
+  /**
+   * ツールの基本カーソル (CSS cursor 値) を設定。空き領域 / object hover の両方に効き、
+   * setCursor による一時的な上書きが外れるとこれに戻る。mode 切替時に呼ばれる。
+   */
+  setToolCursor(css: string): void;
 
   /** 現在 active な object 群 (主に SelectGroupTool が使う)。 */
   getActiveObjects(): ReadonlyArray<ObjectHandle>;
