@@ -15,7 +15,7 @@
 //
 // なお `fabric.Path.path` は @types/fabric が `Point[]` と誤定義しているが、interface
 // declaration merging は同名 property の型一致を要求するため override 不可。call site
-// (renderer/state.ts) で `as unknown as PathCommandArray` キャストする運用。
+// (presenter/state.ts) で `as unknown as PathCommandArray` キャストする運用。
 
 declare global {
   namespace fabric {
