@@ -126,6 +126,14 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 - 現状 Sidebar は **選択 (fabric selection イベント) にしか反応しない**。mode 変更は誰にも通知されないので、mode に応じた出し分けを足すには State 側に通知経路を足すのが先 (Controller から Presenter を蹴らない)
 - `keyboard.ts` の `isTextFieldFocused()` は **領域を区別しない**「どこかの input/select/textarea に focus」判定 (旧名 `isToolbarInput` は誤称だった)
 
+**フォーム部品の見た目** (サイドバー / フォントビューワー共通、Google Fonts 風):
+
+- 色・角丸・高さは `public/style.css` の `:root` の `--ctl-*` / `--panel-bg` 変数を使う (色を直書きしない)
+- ON/OFF や択一の選択は **トグルチップ `.ui-chip`** (`.ui-chip-grid` で 2 列)。チェックボックス / ラジオ / select を素のまま置かない
+  - `label.ui-chip` + 中に `input[type=radio|checkbox]` → `:checked` で見た目が変わる (JS 不要、サイドバー)
+  - `button.ui-chip` + `data-state` → JS が状態を付ける (フォントビューワーの 3 状態チップ)
+- サイドバーの input / select / button は `#drawing-sidebar` スコープで上書きしている (メニューバー / 下のツールバーには効かせない)
+
 **Sidebar の DOM 取得規約** (`window.electronIPC` の 5 ファイル規約と同型):
 
 - サイドバー配下の DOM を引いてよいのは **`presenter/sidebar-elements.ts` の `querySidebarElements(root)` だけ**。mount 時に 1 回だけ実行し、全要素を fail-fast 検証 (`as HTMLInputElement` の裸キャストを新規に書かない)

@@ -379,7 +379,7 @@ export class FontViewer {
         if (f.weight !== undefined) b.style.fontWeight = String(f.weight);
         if (f.id === 'italic') b.style.fontStyle = 'italic';
         const count = document.createElement('span');
-        count.className = 'fv-toggle-count';
+        count.className = 'ui-chip-count';
         count.dataset.styleCount = f.id;
         b.appendChild(count);
         return b;
@@ -393,7 +393,7 @@ export class FontViewer {
         const b = makeToggle(lang.shortLabel);
         b.dataset.lang = lang.id;
         const count = document.createElement('span');
-        count.className = 'fv-toggle-count';
+        count.className = 'ui-chip-count';
         count.dataset.countFor = lang.id;
         b.appendChild(count);
         return b;
@@ -627,9 +627,9 @@ function buildRow(
 function makeToggle(label: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'fv-toggle';
+  b.className = 'ui-chip';
   const mark = document.createElement('span');
-  mark.className = 'fv-toggle-mark';
+  mark.className = 'ui-chip-mark';
   mark.setAttribute('aria-hidden', 'true');
   b.append(mark, label);
   setToggleState(b, 'any');
@@ -639,7 +639,7 @@ function makeToggle(label: string): HTMLButtonElement {
 function setToggleState(b: HTMLButtonElement, c: LanguageConstraint): void {
   b.dataset.state = c;
   b.setAttribute('aria-pressed', String(c !== 'any'));
-  const mark = b.querySelector('.fv-toggle-mark');
+  const mark = b.querySelector('.ui-chip-mark');
   if (mark) mark.textContent = c === 'require' ? '✓' : c === 'exclude' ? '✕' : '';
 }
 

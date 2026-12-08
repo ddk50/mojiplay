@@ -30,7 +30,10 @@ export function querySidebarElements(root: ParentNode): SidebarElements {
     style: req<HTMLSelectElement>(root, 'drawing-font-style'),
     size: req<HTMLInputElement>(root, 'drawing-font-size'),
     color: req<HTMLInputElement>(root, 'drawing-font-color'),
-    writingMode: req<HTMLSelectElement>(root, 'drawing-text-writing-mode'),
+    writingMode: {
+      horizontal: req<HTMLInputElement>(root, 'drawing-writing-mode-horizontal'),
+      vertical: req<HTMLInputElement>(root, 'drawing-writing-mode-vertical'),
+    },
   };
   const transform: TransformSectionElements = {
     section: req(root, 'drawing-section-transform'),

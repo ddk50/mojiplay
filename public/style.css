@@ -15,6 +15,20 @@
   --accent-h: #1d4ed8;
   --danger: #dc2626;
   --sidebar-width: 240px;
+
+  /* フォーム部品 (サイドバー / フォントビューワー共通、Google Fonts 風)。
+     枠線なしの薄い地 + 大きめの角丸。押下中 (on) は水色。 */
+  --panel-bg: #f8fafd;
+  --ctl-bg: #e9eef6;
+  --ctl-bg-hover: #dde3ea;
+  --ctl-on-bg: #c2e7ff;
+  --ctl-on-bg-hover: #b0dcf8;
+  --ctl-on-text: #001d35;
+  --ctl-off-bg: #e3e3e3;
+  --ctl-text: #1f1f1f;
+  --ctl-muted: #747775;
+  --ctl-radius: 10px;
+  --ctl-height: 36px;
 }
 
 html,
@@ -185,6 +199,7 @@ body {
 
 /* ── Drawing Screen: Toolbar (下中央フローティング / ツール選択のみ) ─── */
 
+/* サイドバー / フォントビューワーと同じ配色 (--panel-bg / --ctl-*)。枠線は無しで影だけ */
 #drawing-toolbar {
   position: absolute;
   bottom: 24px;
@@ -192,12 +207,13 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel-bg);
+  border-radius: 16px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.08);
   z-index: 10;
   user-select: none;
 }
@@ -205,14 +221,14 @@ body {
 #drawing-toolbar-modes {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
 }
 
 .toolbar-divider {
   width: 1px;
   align-self: stretch;
-  background: var(--border);
-  margin: 0 4px;
+  background: #e4e4e7;
+  margin: 4px 4px;
 }
 
 /* ── Drawing Screen: Sidebar (右側プロパティパネル / 可変幅 + 折りたたみ) ─ */
@@ -221,7 +237,7 @@ body {
   position: relative;
   width: var(--sidebar-width);
   flex-shrink: 0;
-  background: var(--surface);
+  background: var(--panel-bg);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -294,11 +310,11 @@ body {
 }
 
 .sidebar-section {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: 16px;
+  border-bottom: 1px solid #e4e4e7;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sidebar-section:last-child {
@@ -306,27 +322,24 @@ body {
 }
 
 .sidebar-section-title {
-  font-size: 11px;
+  /* フォントビューワーの見出し (.fv-side-title) と同じ */
+  font-size: 13px;
   font-weight: 600;
-  color: #52525b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 2px;
+  color: var(--ctl-text);
 }
 
-.sidebar-section label {
+/* 入力欄の小見出し (ファミリー / サイズ / 組み方向 …) */
+.sidebar-section label:not(.ui-chip),
+.sidebar-label {
   display: block;
-  color: #71717a;
+  margin-top: 4px;
+  color: #444746;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
 }
 
-.sidebar-section label.sidebar-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text);
+.sidebar-section .ui-chip-grid {
+  margin-bottom: 0;
 }
 
 .sidebar-row {
@@ -422,31 +435,26 @@ button.mode-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border: none;
+  border-radius: var(--ctl-radius);
   background: transparent;
-  border: 1px solid transparent;
-  color: var(--text);
-  transition:
-    background 0.12s,
-    border-color 0.12s;
+  color: var(--ctl-text);
+  transition: background 0.12s;
 }
 
 button.mode-btn:hover {
-  /* 「これが選択されるよ」を伝える薄い塗り。枠は出さない。 */
-  background: rgba(37, 99, 235, 0.1); /* accent を 10% で */
-  border-color: transparent;
+  background: var(--ctl-bg);
+  border: none;
 }
 
+/* 選択中のツール = チップの ON と同じ水色 (アイコンは currentColor で追従) */
 button.mode-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--ctl-on-bg);
+  color: var(--ctl-on-text);
 }
 
 button.mode-btn.is-active:hover {
-  /* active 中は hover の薄塗りで誤魔化さず accent をそのまま見せる */
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--ctl-on-bg-hover);
 }
 
 .tool-icon {
@@ -454,47 +462,6 @@ button.mode-btn.is-active:hover {
   height: 22px;
   display: block;
   fill: currentColor;
-}
-
-.outline-arrow path {
-  fill: var(--surface);
-  stroke: currentColor;
-  stroke-width: 1.5px;
-  stroke-linejoin: round;
-}
-
-.mode-btn.is-active .outline-arrow path {
-  fill: var(--accent);
-  stroke: #fff;
-}
-
-.pen-icon {
-  width: 22px;
-  height: 22px;
-}
-
-.pen-icon .pen-nib {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4px;
-  stroke-linejoin: round;
-}
-
-.pen-icon .pen-dot {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4px;
-}
-
-.pen-icon .pen-sign {
-  stroke: currentColor;
-  fill: none;
-}
-
-.mode-btn.is-active .pen-icon .pen-nib,
-.mode-btn.is-active .pen-icon .pen-dot,
-.mode-btn.is-active .pen-icon .pen-sign {
-  stroke: #fff;
 }
 
 /* ── Toast ───────────────────────────────────────────────────────────── */
@@ -560,7 +527,7 @@ dialog.font-viewer::backdrop {
   flex-shrink: 0;
   overflow-y: auto;
   padding: 16px 20px 24px;
-  background: #f8fafd;
+  background: var(--panel-bg);
   border-right: 1px solid #e4e4e7;
 }
 
@@ -614,7 +581,7 @@ button.fv-icon-btn:hover {
   font-size: 14px;
   border: 2px solid transparent;
   border-radius: 12px;
-  background: #e8edf5;
+  background: var(--ctl-bg);
   outline: none;
 }
 
@@ -633,7 +600,7 @@ button.fv-icon-btn:hover {
   min-width: 52px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: #e8edf5;
+  background: var(--ctl-bg);
   text-align: center;
 }
 
@@ -668,7 +635,7 @@ input.fv-search {
   font-size: 15px;
   border: none;
   border-radius: 999px;
-  background: #f0f4f9;
+  background: var(--ctl-bg);
 }
 
 input.fv-search:focus {
@@ -694,8 +661,8 @@ button.fv-chip {
   padding: 5px 12px;
   border: none;
   border-radius: 8px;
-  background: #c2e7ff;
-  color: #001d35;
+  background: var(--ctl-on-bg);
+  color: var(--ctl-on-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -831,77 +798,112 @@ svg.fv-group-icon {
   stroke-width: 1.6;
 }
 
-.fv-toggle-grid {
+.ui-chip-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 8px;
 }
 
-button.fv-toggle {
+/* トグルチップ (Google Fonts 風)。2 通りの使い方:
+   - button.ui-chip: JS が data-state (any / require / exclude) と ✓✕ マークを付ける (フォントビューワー)
+   - label.ui-chip: 中の radio / checkbox の :checked で見た目が変わる (サイドバー、JS 不要) */
+.ui-chip {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   width: auto;
   min-width: 0;
-  height: 40px;
+  height: var(--ctl-height);
   padding: 0 10px;
   border: none;
-  border-radius: 10px;
-  background: #e9eef6;
-  color: #1f1f1f;
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+  color: var(--ctl-text);
   font-size: 14px;
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
   transition: background 0.12s;
 }
 
-button.fv-toggle:hover {
-  background: #dde3ea;
+.ui-chip:hover {
+  background: var(--ctl-bg-hover);
   border: none;
 }
 
-button.fv-toggle[data-state='require'] {
-  background: #c2e7ff;
-  color: #001d35;
+.ui-chip[data-state='require'],
+label.ui-chip:has(input:checked) {
+  background: var(--ctl-on-bg);
+  color: var(--ctl-on-text);
 }
 
-button.fv-toggle[data-state='require']:hover {
-  background: #b0dcf8;
+.ui-chip[data-state='require']:hover,
+label.ui-chip:has(input:checked):hover {
+  background: var(--ctl-on-bg-hover);
 }
 
-button.fv-toggle[data-state='exclude'] {
-  background: #e3e3e3;
+.ui-chip[data-state='exclude'] {
+  background: var(--ctl-off-bg);
   color: #5f6368;
 }
 
-.fv-toggle-mark:empty {
-  display: none;
+/* label 型: ネイティブの radio / checkbox は見せずにチップ全体で表現 */
+label.ui-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
 }
 
-.fv-toggle-mark {
+label.ui-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+label.ui-chip:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-chip-mark {
   font-size: 14px;
 }
 
-.fv-toggle-count {
+.ui-chip-mark:empty {
+  display: none;
+}
+
+/* label 型の ✓ は CSS で出す (button 型は JS が textContent に入れる) */
+label.ui-chip:has(input:checked) .ui-chip-mark {
+  display: inline;
+}
+
+label.ui-chip:has(input:checked) .ui-chip-mark::before {
+  content: '✓';
+}
+
+.ui-chip-count {
   margin-left: 2px;
-  color: #747775;
+  color: var(--ctl-muted);
   font-size: 11px;
 }
 
-/* 1 個だけのチップ (お気に入りのみ) は横幅いっぱい */
-.fv-toggle-grid > button.fv-toggle:only-child {
-  grid-column: 1 / -1;
+.ui-chip[data-state='require'] .ui-chip-count {
+  color: #31506b;
 }
 
-button.fv-toggle[data-state='require'] .fv-toggle-count {
-  color: #31506b;
+/* 1 個だけのチップ (お気に入りのみ / スナップ有効) は横幅いっぱい */
+.ui-chip-grid > .ui-chip:only-child {
+  grid-column: 1 / -1;
 }
 
 .fv-hint {
   margin-top: 2px;
   font-size: 11px;
-  color: #747775;
+  color: var(--ctl-muted);
 }
 
 /* プレビューの組み方向トグル */
@@ -949,4 +951,91 @@ button.fv-toggle[data-state='require'] .fv-toggle-count {
 .fv-group-icon-text {
   font-size: 13px;
   font-weight: 600;
+}
+
+/* ── Sidebar のフォーム部品 (フォントビューワーと統一) ──────────────────
+   共通 input / button の素朴なスタイルを、サイドバー内だけ Google Fonts 風に上書きする
+   (メニューバー / 下のツールバーには影響させない)。 */
+
+#drawing-sidebar input[type='text'],
+#drawing-sidebar input[type='number'],
+#drawing-sidebar select {
+  height: var(--ctl-height);
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+  color: var(--ctl-text);
+  font-size: 13px;
+  transition: background 0.12s;
+}
+
+#drawing-sidebar input[type='text']:hover,
+#drawing-sidebar input[type='number']:hover,
+#drawing-sidebar select:hover {
+  background: var(--ctl-bg-hover);
+}
+
+#drawing-sidebar input[type='text']:focus,
+#drawing-sidebar input[type='number']:focus,
+#drawing-sidebar select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* select はネイティブの矢印を消して共通の chevron に */
+#drawing-sidebar select {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23444746' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+#drawing-sidebar input[type='color'] {
+  width: 100%;
+  height: var(--ctl-height);
+  padding: 4px;
+  border: none;
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+}
+
+#drawing-sidebar input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+#drawing-sidebar input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
+#drawing-sidebar .sidebar-content button {
+  height: var(--ctl-height);
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--ctl-radius);
+  background: var(--ctl-bg);
+  color: var(--ctl-text);
+  font-size: 13px;
+}
+
+#drawing-sidebar .sidebar-content button:hover {
+  background: var(--ctl-bg-hover);
+  border: none;
+}
+
+#drawing-sidebar .sidebar-content button.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+#drawing-sidebar .sidebar-content button.btn-primary:hover {
+  background: var(--accent-h);
+}
+
+.sidebar-row {
+  gap: 8px;
 }
