@@ -39,7 +39,8 @@ top-level は **runtime context (どの process / world で動くか)** で 3 �
 src/
 ├── host/                        # MAIN PROCESS (Node)
 │   ├── main.ts                  # entry: BrowserWindow / app lifecycle / close guard
-│   └── ipc.ts                   # ipcMain.handle x18 を集約 (IPC 入口)
+│   ├── ipc.ts                   # ipcMain.handle x18 を集約 (IPC 入口)
+│   └── preferences-file.ts      # mojiplay-preferences.json の保存先解決 + atomic 読み書き
 ├── preload.ts                   # RENDERER / isolated world (contextBridge + ipcRenderer.invoke = IPC 出口)
 ├── window/                      # RENDERER / main world (アプリ本体)
 │   ├── renderer.ts              # entry / Composition Root (DI のみ)
@@ -81,7 +82,7 @@ src/
 
 `npm run build` の 3 段階:
 
-1. `tsc -p tsconfig.main.json` → host/ + preload + electron-ipc を `dist/host/{main,ipc}.js` / `dist/{preload,electron-ipc}.js` (CommonJS)
+1. `tsc -p tsconfig.main.json` → host/ + preload + electron-ipc を `dist/host/{main,ipc,preferences-file}.js` / `dist/{preload,electron-ipc}.js` (CommonJS)
 2. `tsc -p tsconfig.renderer.json` (noEmit) → `src/window/**` の typecheck (esnext / DOM lib / `types: ["fabric"]`)
 3. `node esbuild.renderer.mjs` → `src/window/renderer.ts` entry で `dist/renderer/bundle.js` (IIFE)
 
@@ -106,7 +107,7 @@ renderer 側コードは `window.electronIPC.X()` を呼ぶだけ。channel 名�
 | ------------------------------------------------ | --------------------- | ------------------------- |
 | **契約** (channel 名 / 引数 / 戻り値の型)        | `src/electron-ipc.ts` | (型のみ)                  |
 | **出口** (renderer → main、`ipcRenderer.invoke`) | `src/preload.ts`      | renderer / isolated world |
-| **入口** (main 側、`ipcMain.handle` x16)         | `src/host/ipc.ts`     | main (Node)               |
+| **入口** (main 側、`ipcMain.handle` x18)         | `src/host/ipc.ts`     | main (Node)               |
 
 preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれたら即コンパイルエラー。`Ipc*` prefix は core/document の domain `SaveResult` と name conflict 回避用。
 
@@ -181,6 +182,8 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 - `text` — 空き領域クリックで IText 生成 (このモード中は既存 obj の selectable/evented を false に)
 - `pen-add` / `pen-remove` — アウトライン化済 path のアンカー追加 / 削除
 
+手のひら (`usecases/tools/hand-tool.ts`) は **Mode ではない**: CanvasInputController が中ボタン mousedown を現行モードに関係なくこのツールへ routing する一時ツール (toolbar ボタンも無い)。
+
 `state.setMode()` は全 obj の selectable/evented を切り替える。
 
 ### 重要な振る舞い
@@ -211,6 +214,7 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - **`ObjectSnapshot` = `toObject(['data'])`**: 永続化フォーマットと自動一致 (format 変換不要)
 - **`History` は fabric 不知**: pure data 責務。fabric への反映は `CanvasPort` (`usecases/canvas-port-interface.ts`、不透明 snapshot の canvas 読み書き口) 経由で `presenter/fabric-canvas-port.ts` が担う
 - **`presenter/state.ts` は Presenter ではなく canvas Gateway**: presenter/ 配下だが役割は fabric 接触面 (双方向)。業務判断は触るたびに usecase 側 (pure function / port 経由) へくり抜いていく方針
+  - くり抜きの型 (複製 = `usecases/menu/duplicate-selection.ts` が見本): 規則は core の pure function (snapshot → snapshot、ID 発行は注入)、State は世界座標 snapshot の取得 / 構築・追加 / 選択の primitive だけ、手順の組み立てと `pushCommand` は usecase。Command の束ね (0 / 1 / compound) は `core/history/compose.ts` の `composeCommands`
 - **History / dirty token / 永続化の所有者は `usecases/document-interactor.ts`** (fabric 不知、CanvasPort 経由)。State の history 系 API は DocumentInteractor への委譲 + log のみ
 - **type が変わる操作は新規 ID 発行**: outline 化 (Text→Path) は `objectDeleted`+`objectCreated` の compound
 - **`e.action` の有無で fabric-driven / tool-driven を区別**: `object:modified` の二重 push 防止
@@ -256,6 +260,7 @@ Jest + ts-jest、`test/` 配下。
 ## 新規コード ガイドライン
 
 - 新しい tool / use case に fabric / DOM / Electron を直接 import しない (= State / Port 経由)
+  - `core/` / `usecases/` での `fabric` / `fontkit` / `window` / `document` 参照 (型位置の `fabric.Xxx` 含む) は **ESLint でエラー** (`eslint.config.mjs`)。UMD グローバルなので tsc では防げない
 - `window/controllers/` では fabric/DOM 直接 OK だが business logic は書かず State / Use Case に dispatch
 - `window.electronIPC` 直叩きを新規に書かない (= HostShell port 経由)。`window.electronIPC` を触っていいのは `presenter/electron-host-shell.ts` / `presenter/ui-port-impl.ts` / `presenter/logger.ts` / `repository/file-system-document.ts` / `repository/file-system-preferences.ts` の 5 ファイルのみ
 - 移動 / 選択 / スナップは `fabric.Text` 特有フィールドではなく汎用プロパティ (`target.left/top/angle`) に対して書く

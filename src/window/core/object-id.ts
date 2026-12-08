@@ -60,10 +60,15 @@ export interface MojiplayObjectData extends IdentifiableData {
   outlined?: boolean;
 }
 
+/** 新しい ObjectId を発行する (monotonic ULID)。object に書き込むのは呼び手の責務。 */
+export function newObjectId(): ObjectId {
+  return newUlid() as ObjectId;
+}
+
 export function ensureObjectId(obj: { data?: IdentifiableData }, type: ObjectType): ObjectId {
   const data = obj.data ?? (obj.data = {} as IdentifiableData);
   if (!data.objectId) {
-    data.objectId = newUlid() as ObjectId;
+    data.objectId = newObjectId();
     data.type = type;
   }
   return data.objectId;

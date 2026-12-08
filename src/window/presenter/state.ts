@@ -1,4 +1,4 @@
-// renderer/state.ts — fabric.Canvas を encapsulate した State クラス (canvas Gateway)。
+// presenter/state.ts — fabric.Canvas を encapsulate した State クラス (canvas Gateway)。
 //
 // CLAUDE.md「Undo/Redo + 永続化に向けた State / Viewport 分離モデル」の State 層を
 // 集約。外部 (Tool / app.ts / menu) には ToolHost interface + History API +
@@ -40,7 +40,7 @@ import { Path } from '../core/path/path';
 import { elevateQuadraticsToCubic, hasQuadratic } from '../core/path/elevate';
 import { fromFabricPath, toFabricPath } from './path-adapter';
 import { logger, fmtObj } from './logger';
-import { generateGroupId } from './group-id';
+import { generateGroupId } from '../core/group-id';
 import { selectionPivot, rotatePointAround, normalizeAngle } from '../core/rotate-selection';
 import {
   outlineTextToPath,
@@ -93,6 +93,8 @@ export class State implements StateContract {
   // fabric 不知の Use Case で、canvas への反映は CanvasPort 経由。
   // State は history 系 API をここへ委譲する facade。
   private readonly doc: DocumentInteractor;
+  // snapshot → fabric object 構築 (addObjects) で DocumentInteractor と同じ実装を共有。
+  private readonly port: FabricCanvasPort;
   private readonly upperCanvas: HTMLCanvasElement;
   private readonly fontProvider: FontProvider;
 
@@ -122,8 +124,9 @@ export class State implements StateContract {
     this.canvas = canvas;
     // 暫定: port / interactor は State 内部で構築 (constructor signature を変えず
     // consumer / テストを無傷に保つ)。facade が痩せきったら Composition Root 注入へ。
+    this.port = new FabricCanvasPort(canvas);
     this.doc = new DocumentInteractorImpl({
-      port: new FabricCanvasPort(canvas),
+      port: this.port,
       historyMax: options.historyMax ?? 100,
     });
     this.upperCanvas = getUpperCanvasEl(canvas);
@@ -181,15 +184,7 @@ export class State implements StateContract {
   }
 
   setActiveSelection(handles: ReadonlyArray<ObjectHandle>): void {
-    const objs = handles.map((h) => (h as InternalHandle)._obj);
-    this.canvas.discardActiveObject();
-    if (objs.length === 1) {
-      this.canvas.setActiveObject(objs[0]);
-    } else if (objs.length > 1) {
-      const sel = new fabric.ActiveSelection(objs, { canvas: this.canvas });
-      this.canvas.setActiveObject(sel);
-    }
-    this.canvas.requestRenderAll();
+    this.selectFabricObjects(handles.map((h) => (h as InternalHandle)._obj));
   }
 
   createTextAt(x: number, y: number, props: TextCreateProps): void {
@@ -502,92 +497,42 @@ export class State implements StateContract {
     }
   }
 
-  duplicateActiveObjects(offset: { x: number; y: number }): void {
+  getSelectedSnapshots(): ReadonlyArray<ObjectSnapshot> {
     const selected = this.canvas.getActiveObjects();
-    if (selected.length === 0) return;
+    if (selected.length <= 1) return selected.map((o) => this.captureObjectSnapshot(o));
 
-    // ActiveSelection の子は left/top が group 中心相対なので、世界座標で扱うため
-    // 一旦 discardActiveObject する (outlineActiveTexts と同じ理由)。
+    // ActiveSelection の子は left/top が group 中心相対なので、世界座標で撮るために
+    // 一旦 discard → 撮影 → 同じ object 群を選び直す (呼び手からは選択不変に見える)。
     this.canvas.discardActiveObject();
+    const snapshots = selected.map((o) => this.captureObjectSnapshot(o));
+    this.selectFabricObjects(selected);
+    return snapshots;
+  }
 
-    const groupIdRemap = new Map<string, string>();
-    const cmds: Command[] = [];
-    const newObjects: fabric.Object[] = [];
-
-    for (const orig of selected) {
-      const snapshot = orig.toObject(['data']) as ObjectSnapshot;
-      const origData = snapshot.data;
-      const type = snapshot.type as string;
-      const objType: 'text' | 'path' = origData.type ?? (type === 'path' ? 'path' : 'text');
-
-      // groupId 再マップ (同じ元 groupId なら同じ新 groupId を共有)
-      const oldGid = origData.groupId;
-      let newGid: string | undefined;
-      if (oldGid) {
-        let mapped = groupIdRemap.get(oldGid);
-        if (!mapped) {
-          mapped = generateGroupId();
-          groupIdRemap.set(oldGid, mapped);
-        }
-        newGid = mapped;
-      }
-
-      let cloned: fabric.Object;
-      if (type === 'path') {
-        const { path: pathData, type: _t, data: _d, ...opts } = snapshot;
-        cloned = new fabric.Path(
-          pathData as unknown as fabric.Point[],
-          opts as fabric.IPathOptions,
-        );
-      } else if (type === 'text' || type === 'i-text') {
-        const { text: textValue, type: _t, data: _d, ...opts } = snapshot;
-        cloned = new fabric.Text(textValue as string, opts as fabric.TextOptions);
-      } else {
-        logger.warn(`[duplicate] skipping unknown type: ${type}`);
+  addObjects(snapshots: ReadonlyArray<ObjectSnapshot>): ReadonlyArray<ObjectSnapshot> {
+    const added: ObjectSnapshot[] = [];
+    for (const snap of snapshots) {
+      try {
+        this.port.createFromSnapshot(snap);
+      } catch (e) {
+        logger.warn(`[addObjects] skipping: ${(e as Error).message}`);
         continue;
       }
-
-      cloned.set({
-        left: (cloned.left ?? 0) + offset.x,
-        top: (cloned.top ?? 0) + offset.y,
-      });
-
-      // data: 新 objectId は ensureObjectId で発行、groupId は再マップ後の値、
-      // sourceText / charIndex / outlined 等の custom field は origData から保持。
-      cloned.data = {
-        ...origData,
-        objectId: undefined,
-        groupId: newGid,
-      };
-      const newId = ensureObjectId(cloned, objType);
-
-      cloned.setCoords();
-      this.canvas.add(cloned);
-      newObjects.push(cloned);
-      cmds.push({
-        kind: 'objectCreated',
-        objectId: newId,
-        after: this.captureObjectSnapshot(cloned),
-      });
-    }
-
-    // 複製群を新しい active selection にする (= 連続 Ctrl+D で step-and-repeat)
-    if (newObjects.length === 1) {
-      this.canvas.setActiveObject(newObjects[0]);
-    } else if (newObjects.length > 1) {
-      const sel = new fabric.ActiveSelection(newObjects, { canvas: this.canvas });
-      this.canvas.setActiveObject(sel);
+      const obj = this.findObjectById(snap.data.objectId);
+      if (!obj) continue;
+      obj.setCoords();
+      added.push(this.captureObjectSnapshot(obj));
     }
     this.canvas.requestRenderAll();
+    return added;
+  }
 
-    if (cmds.length === 1) {
-      this.pushCommand(cmds[0]);
-    } else if (cmds.length > 1) {
-      this.pushCommand({ kind: 'compound', commands: cmds });
-    }
-    if (cmds.length > 0) {
-      logger.debug(`[history] push duplicate: ${cmds.length} object(s)`);
-    }
+  selectObjectsById(ids: ReadonlyArray<ObjectId>): void {
+    const wanted = new Set<string>(ids);
+    const objs = this.canvas
+      .getObjects()
+      .filter((o) => o.data?.objectId && wanted.has(o.data.objectId));
+    this.selectFabricObjects(objs);
   }
 
   selectAllObjects(): void {
@@ -751,6 +696,24 @@ export class State implements StateContract {
   // ============================================================
   // 以下 private
   // ============================================================
+
+  // ----- 選択 / 検索 primitive -----
+
+  /** 選択を objs に置き換える (0 個 = 選択解除、1 個 = 単体、2 個以上 = ActiveSelection)。 */
+  private selectFabricObjects(objs: ReadonlyArray<fabric.Object>): void {
+    this.canvas.discardActiveObject();
+    if (objs.length === 1) {
+      this.canvas.setActiveObject(objs[0]);
+    } else if (objs.length > 1) {
+      const sel = new fabric.ActiveSelection([...objs], { canvas: this.canvas });
+      this.canvas.setActiveObject(sel);
+    }
+    this.canvas.requestRenderAll();
+  }
+
+  private findObjectById(id: ObjectId): fabric.Object | null {
+    return this.canvas.getObjects().find((o) => o.data?.objectId === id) ?? null;
+  }
 
   // ----- PathHandle / ObjectHandle 実装 -----
 

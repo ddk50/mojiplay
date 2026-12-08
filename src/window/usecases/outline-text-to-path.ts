@@ -4,7 +4,7 @@
 // パスにしてから形をいじる)。framework (fontkit / fabric.Path) には FontProvider
 // port + 戻り値の OutlinedPathSpec data type を介して触らない。
 //
-// caller (renderer/state.ts) が:
+// caller (presenter/state.ts) が:
 //   1. fabric.Text から OutlineTextProps を抽出
 //   2. この use case を呼んで OutlinedPathSpec を得る
 //   3. spec から fabric.Path を構築して canvas に add
