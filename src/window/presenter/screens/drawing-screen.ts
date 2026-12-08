@@ -25,6 +25,8 @@
 import type { Tool } from '../../usecases/tools/tool-interface';
 import type { Mode } from '../../core/state-interface';
 import { SelectCharTool } from '../../usecases/tools/select-char-tool';
+import { LassoTool } from '../../usecases/tools/lasso-tool';
+import { AnchorSelection } from '../../usecases/tools/anchor-selection';
 import { SelectGroupTool } from '../../usecases/tools/select-group-tool';
 import { TextTool } from '../../usecases/tools/text-tool';
 import { PenAddTool } from '../../usecases/tools/pen-add-tool';
@@ -133,16 +135,20 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // グリッドスナップは白矢印 / 黒矢印で共有 (設定はサイドバーから 1 か所に入る)
       const gridSnap = new GridSnap();
       const selectGroupTool = new SelectGroupTool(gridSnap);
-      const selectCharTool = new SelectCharTool(gridSnap);
+      // アンカー選択は白矢印 / 投げ縄で共有、ペン +/− は入った時点でクリア (index がずれるため)
+      const anchorSelection = new AnchorSelection();
+      const selectCharTool = new SelectCharTool(gridSnap, anchorSelection);
+      const lassoTool = new LassoTool(anchorSelection);
       const textTool = new TextTool(() => currentTextProps(els));
-      const penAddTool = new PenAddTool();
-      const penRemoveTool = new PenRemoveTool();
+      const penAddTool = new PenAddTool(anchorSelection);
+      const penRemoveTool = new PenRemoveTool(anchorSelection);
       // mode map 外の特殊ツール: 中ボタン drag で CanvasInputController が直接 routing
       const handTool = new HandTool();
 
       const tools: Record<Mode, Tool> = {
         'select-group': selectGroupTool,
         'select-char': selectCharTool,
+        lasso: lassoTool,
         text: textTool,
         'pen-add': penAddTool,
         'pen-remove': penRemoveTool,
@@ -175,14 +181,14 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       const canvasInputController: CanvasInputController = new CanvasInputControllerImpl({
         state,
         tools,
-        selectCharTool,
+        anchorSelection,
         handTool,
         canvas,
         onZoomChanged: () => viewController.refreshTitle(),
       });
       const keyboardController: KeyboardController = new KeyboardControllerImpl({
         state,
-        selectCharTool,
+        tools,
         menuActions,
       });
       const menuController: MenuController = new MenuControllerImpl({
@@ -234,7 +240,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
 
       const presenters = [
         new SidebarPresenter({ canvas, els, catalog }),
-        new AnchorOverlayPresenter({ state, selectCharTool, canvas }),
+        new AnchorOverlayPresenter({ state, tools, canvas }),
         fontViewer,
       ] as const;
       presenters.forEach((p) => p.attach());

@@ -16,6 +16,7 @@ import { computeGroupExpansion } from '../../core/group-selection';
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -76,5 +77,13 @@ export class SelectGroupTool implements Tool {
     // 再帰発火を防ぐ)。
     if (r.alreadyExpanded) return;
     state.setActiveSelection(r.expanded);
+  }
+
+  getAnchorOverlay(): AnchorOverlayView | null {
+    return null; // アンカーを扱わない
+  }
+
+  nudge(_worldDx: number, _worldDy: number, _state: State): boolean {
+    return false; // object の矢印キー移動は未対応
   }
 }

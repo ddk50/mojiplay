@@ -6,12 +6,13 @@
 
 import type { State, Mode } from '../core/state-interface';
 import type { Tool } from '../usecases/tools/tool-interface';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { AnchorSelection } from '../usecases/tools/anchor-selection';
 
 export interface CanvasInputControllerDeps {
   state: State;
   tools: Record<Mode, Tool>;
-  selectCharTool: SelectCharTool;
+  /** active path が変わったらクリアする (index は active path のアンカー順なので)。 */
+  anchorSelection: AnchorSelection;
   /** 中ボタン drag で mode 非依存に routing される手のひらツール (mode map 外)。 */
   handTool: Tool;
   /** イベント配線 (on/off) と座標変換 (getPointer / buildPointerInput) 専用。

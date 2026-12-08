@@ -76,7 +76,7 @@ export interface TextCreateProps {
 
 /** ツールモード識別子。Controller (KeyboardController / CanvasInputController) と
  *  State (commitIText 時の selectable 判定 + canvas 設定) で共有する。 */
-export type Mode = 'select-group' | 'select-char' | 'text' | 'pen-add' | 'pen-remove';
+export type Mode = 'select-group' | 'select-char' | 'lasso' | 'text' | 'pen-add' | 'pen-remove';
 
 /** 選択中オブジェクトに一括適用するプロパティ (サイドバーの property 変更用)。
  *  fabric 不知の型として core/ に置く。実装側 (presenter/state.ts) で fabric props にマップ。 */
@@ -107,6 +107,9 @@ export interface State {
 
   /** 現在編集対象のパス (アウトライン化済 path)。それ以外なら null。 */
   getActivePath(): PathHandle | null;
+
+  /** canvas 上の全アウトライン化済 path (重なり順: 奥 → 手前)。選択状態は問わない。 */
+  getOutlinedPaths(): ReadonlyArray<PathHandle>;
 
   /** ビューポート変換行列 (canvas.viewportTransform 相当)。 */
   getViewportMatrix(): Mat2x3;

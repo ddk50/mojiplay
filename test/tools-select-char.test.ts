@@ -14,7 +14,7 @@
 //   - 何も無い所 (bbox 外) からのドラッグは範囲選択 (marquee)。ドラッグ無しはクリック扱い
 //   - hover 時のカーソル: handle → 'pointer', anchor → 'move', miss → ''
 //   - object:moving で snap (Alt 押下中はバイパス)
-//   - 複数アンカー選択 (Shift クリック / 軸ロック / moveSelectedAnchorsBy)
+//   - 複数アンカー選択 (Shift クリック / 軸ロック / nudge)
 
 import { installFabricStub, FakeFabricCanvas } from './fabric-stub';
 
@@ -309,7 +309,7 @@ describe('SelectCharTool: deactivate', () => {
     expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 
-  test('deactivate でアンカー選択もクリアする', async () => {
+  test('deactivate してもアンカー選択は残る (投げ縄ツールとの持ち替えで引き継ぐ)', async () => {
     const { state } = await setupWithPath([
       { type: 'M', to: { x: 100, y: 100 } },
       { type: 'L', to: { x: 200, y: 100 } },
@@ -320,7 +320,7 @@ describe('SelectCharTool: deactivate', () => {
     tool.onPointerUp(pointer(100, 100), state);
     expect(tool.getSelectedAnchorIndices().size).toBe(1);
     tool.onDeactivate(state);
-    expect(tool.getSelectedAnchorIndices().size).toBe(0);
+    expect(tool.getSelectedAnchorIndices().size).toBe(1);
   });
 });
 
@@ -505,7 +505,7 @@ describe('SelectCharTool: multi-anchor selection', () => {
     expect(commandsOf(state)[0]).toEqual({ type: 'M', to: { x: 0, y: 12 } });
   });
 
-  test('moveSelectedAnchorsBy で選択全アンカーを world delta で移動して history に push できる', async () => {
+  test('nudge (矢印キー) で選択全アンカーを world delta で移動して history に push できる', async () => {
     const { state } = await setupWithPath(makeTriangle());
     const tool = new SelectCharTool();
 
@@ -515,38 +515,26 @@ describe('SelectCharTool: multi-anchor selection', () => {
     tool.onPointerDown(pointer(50, 100, { shiftKey: true }), state);
     tool.onPointerUp(pointer(50, 100, { shiftKey: true }), state);
 
-    tool.moveSelectedAnchorsBy(state, 5, 3);
+    tool.nudge(5, 3, state);
 
     const cmds = commandsOf(state);
     expect(cmds[0]).toEqual({ type: 'M', to: { x: 5, y: 3 } });
     expect(cmds[1]).toEqual({ type: 'L', to: { x: 100, y: 0 } }); // 不変
     expect(cmds[2]).toEqual({ type: 'L', to: { x: 55, y: 103 } });
-    // 上記 4 回の 0-delta drag では Command が積まれず、moveSelectedAnchorsBy 1 件のみ
+    // 上記 4 回の 0-delta drag では Command が積まれず、nudge 1 件のみ
     const history = state.linearizeHistory();
     expect(history).toHaveLength(1);
     expect(history[0].kind).toBe('objectChanged');
   });
 
-  test('moveSelectedAnchorsBy: 選択ゼロでは history も path も触らない', async () => {
+  test('nudge: 選択ゼロでは false を返し、history も path も触らない', async () => {
     const { state } = await setupWithPath(makeTriangle());
     const tool = new SelectCharTool();
 
-    tool.moveSelectedAnchorsBy(state, 5, 3);
+    expect(tool.nudge(5, 3, state)).toBe(false);
 
     expect(commandsOf(state)[0]).toEqual({ type: 'M', to: { x: 0, y: 0 } });
     expect(state.linearizeHistory()).toHaveLength(0);
-  });
-
-  test('clearSelectedAnchors() で選択をリセットできる', async () => {
-    const { state } = await setupWithPath(makeTriangle());
-    const tool = new SelectCharTool();
-
-    tool.onPointerDown(pointer(0, 0), state);
-    tool.onPointerUp(pointer(0, 0), state);
-    expect(tool.getSelectedAnchorIndices().size).toBe(1);
-
-    tool.clearSelectedAnchors();
-    expect(tool.getSelectedAnchorIndices().size).toBe(0);
   });
 });
 
@@ -664,7 +652,7 @@ describe('SelectCharTool: 範囲選択 (marquee)', () => {
     tool.onPointerDown(pointer(-20, -20), state);
     tool.onPointerMove(pointer(120, 20), state);
     tool.onPointerUp(pointer(120, 20), state);
-    tool.moveSelectedAnchorsBy(state, 0, 5);
+    tool.nudge(0, 5, state);
 
     const cmds = commandsOf(state);
     expect(cmds[0]).toEqual({ type: 'M', to: { x: 0, y: 5 } });

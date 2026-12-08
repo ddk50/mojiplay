@@ -8,6 +8,7 @@ import type { Mat2x3 } from '../src/window/core/path/coords';
 import { Path } from '../src/window/core/path/path';
 import type { PathSnapshot } from '../src/window/core/state-interface';
 import {
+  anchorsInScreenPolygon,
   anchorsInScreenRect,
   computeOverlayLayout,
   hitTestAnchorAt,
@@ -171,5 +172,62 @@ describe('anchorsInScreenRect', () => {
     );
     // world (10,10) / (50,10) → screen (20,20) / (100,20)
     expect(anchorsInScreenRect(zoomed, { x0: 0, y0: 0, x1: 60, y1: 30 })).toEqual([0]);
+  });
+});
+
+describe('anchorsInScreenPolygon', () => {
+  // anchor 0 (10,10) / 1 (50,10) / 2 (30,40)
+  const layout = computeOverlayLayout(
+    snap([
+      { type: 'M', to: { x: 10, y: 10 } },
+      { type: 'L', to: { x: 50, y: 10 } },
+      { type: 'L', to: { x: 30, y: 40 } },
+      { type: 'Z' },
+    ]),
+    IDENT,
+  );
+
+  test('囲んだアンカーだけを返す (閉じていない点列も始点と終点を結んで閉じる)', () => {
+    // 左上 2 点だけを囲む三角形 (最後の辺は暗黙)
+    const poly = [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+      { x: 60, y: 20 },
+      { x: 0, y: 20 },
+    ];
+    expect(anchorsInScreenPolygon(layout, poly)).toEqual([0, 1]);
+  });
+
+  test('凹んだ形 (矩形では取れない選び方) で 0 と 2 だけを囲める', () => {
+    // anchor 1 (50,10) を避けて回り込む L 字
+    const poly = [
+      { x: 0, y: 0 },
+      { x: 20, y: 0 },
+      { x: 20, y: 30 },
+      { x: 40, y: 30 },
+      { x: 40, y: 50 },
+      { x: 0, y: 50 },
+    ];
+    expect(anchorsInScreenPolygon(layout, poly)).toEqual([0, 2]);
+  });
+
+  test('3 点未満は面積が無いので空', () => {
+    expect(
+      anchorsInScreenPolygon(layout, [
+        { x: 0, y: 0 },
+        { x: 100, y: 100 },
+      ]),
+    ).toEqual([]);
+  });
+
+  test('自己交差 (8 の字) でも各ループの内側は内側 (even-odd)', () => {
+    // 左ループが anchor 0 (10,10)、右ループが anchor 1 (50,10) を囲む 8 の字
+    const poly = [
+      { x: 0, y: 0 },
+      { x: 60, y: 20 },
+      { x: 60, y: 0 },
+      { x: 0, y: 20 },
+    ];
+    expect(anchorsInScreenPolygon(layout, poly)).toEqual([0, 1]);
   });
 });

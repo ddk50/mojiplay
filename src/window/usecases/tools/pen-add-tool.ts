@@ -56,6 +56,7 @@ import type { ObjectSnapshot } from '../../core/history/types';
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -64,6 +65,7 @@ import type {
 import type { State, PathHandle } from '../../core/state-interface';
 import penAddToolIcon from './icons/pen-add-tool.svg';
 import penAddCursor from './icons/pen-add-cursor.svg';
+import { AnchorSelection } from './anchor-selection';
 
 interface PenAddDragState {
   readonly cmdIndex: number; // 分割した命令の前半 (新アンカー終端) の index
@@ -75,6 +77,9 @@ interface PenAddDragState {
 
 const PEN_HIT_THRESHOLD = 8;
 const PEN_SAMPLES = 50;
+
+// アンカー / ハンドルは見せる (手がかり) が、選択も範囲選択も持たない
+const ANCHOR_OVERLAY: AnchorOverlayView = { selectedAnchors: new Set(), selectionOutline: null };
 
 export class PenAddTool implements Tool {
   readonly descriptor: ToolDescriptor = {
@@ -88,12 +93,16 @@ export class PenAddTool implements Tool {
   private dragPath: PathHandle | null = null;
   private beforeSnapshot: ObjectSnapshot | null = null;
 
+  /** @param anchorSelection 白矢印 / 投げ縄と共有するアンカー選択。アンカー数が変わると
+   *  index がずれるので、このツールに入った時点でクリアする。 */
+  constructor(private readonly anchorSelection: AnchorSelection = new AnchorSelection()) {}
+
   isDragging(): boolean {
     return this.drag !== null;
   }
 
   onActivate(_state: State): void {
-    /* no-op */
+    this.anchorSelection.clear();
   }
   onDeactivate(state: State): void {
     this.drag = null;
@@ -269,5 +278,13 @@ export class PenAddTool implements Tool {
   }
   onCanvasMouseDown(_e: CanvasMouseDownInput, _state: State): void {
     /* no-op */
+  }
+
+  getAnchorOverlay(): AnchorOverlayView {
+    return ANCHOR_OVERLAY;
+  }
+
+  nudge(_worldDx: number, _worldDy: number, _state: State): boolean {
+    return false; // 矢印キーに意味が無い
   }
 }

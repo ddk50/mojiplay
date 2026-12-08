@@ -18,6 +18,7 @@
 // 一切知らない。
 
 import type { State } from '../../core/state-interface';
+import type { Point } from '../../core/path/types';
 
 // ── 入力 ─────────────────────────────────────────────────────────────────
 
@@ -80,6 +81,25 @@ export type ToolCursor =
   | { readonly kind: 'keyword'; readonly value: string }
   | { readonly kind: 'svg'; readonly svg: string; readonly hotX: number; readonly hotY: number };
 
+// active path のアンカー / ハンドルの重ね描き (AnchorOverlayPresenter) に何を出すかの
+// ViewModel。ツールが自分の事情 (選択の持ち方 / ドラッグ中の範囲選択の形) をここに
+// 詰めて返し、presenter はモードもツールの種類も知らずに描くだけにする。
+export interface AnchorOverlayView {
+  /** 塗り潰し (= 選択中) で描くアンカーの index。 */
+  readonly selectedAnchors: ReadonlySet<number>;
+  /** ドラッグ中の範囲選択の輪郭 (screen 座標)。無ければ null。 */
+  readonly selectionOutline: SelectionOutline | null;
+}
+
+// 範囲選択の輪郭の見た目。
+// - closed: true  … 最後の点 → 最初の点を結んで閉じ、中を薄く塗る (白矢印の矩形)
+// - closed: false … なぞった軌跡だけを描く (投げ縄。始点と今の位置を結ぶ線は描かない)
+// どちらでも「囲んだか」の判定は閉じた形で行う (見た目だけの区別)。
+export interface SelectionOutline {
+  readonly points: ReadonlyArray<Point>;
+  readonly closed: boolean;
+}
+
 // ── ツール ──────────────────────────────────────────────────────────────
 
 export type PointerHandled = 'consumed' | 'pass';
@@ -110,4 +130,12 @@ export interface Tool {
   // fabric の mouse:down (fabric の hit-test 後)。TextTool が実装。
   // DOM capture mousedown より後、fabric の選択処理の一部として発火する。
   onCanvasMouseDown(e: CanvasMouseDownInput, state: State): void;
+
+  // active path のアンカー / ハンドルを重ね描きするなら、その内容。null = 重ね描きしない
+  // (アンカーを扱わないツール)。after:render ごとに呼ばれるので軽く保つ。
+  getAnchorOverlay(): AnchorOverlayView | null;
+
+  // 矢印キーでの微小移動 (world delta)。何かを動かしたら true (controller が preventDefault)、
+  // このツールでは矢印キーに意味が無ければ false (= ブラウザ既定の挙動に任せる)。
+  nudge(worldDx: number, worldDy: number, state: State): boolean;
 }

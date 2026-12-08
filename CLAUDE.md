@@ -175,12 +175,21 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 
 ユーザーが `fabric.IText` 編集を完了すると、`State.handleTextEditingExited` (`text:editing:exited` hook) が **1 文字ごとの `fabric.Text` オブジェクト**に分割。各文字は `data: { groupId, charIndex, sourceText }` を保持、同じ IText から生成された文字は同じ `groupId`。文字間隔は fabric の `__charBounds` 内部測定でペアワイズカーニング保持。「単語」は `groupId` でリンクされた N 個の独立 fabric.Object。
 
-### 5 モード (`state.getCurrentMode()`)
+### 6 モード (`state.getCurrentMode()`)
 
 - `select-group` (黒矢印) — 1 文字クリックで同 groupId 全体に展開 + グリッドスナップ (白矢印と `usecases/tools/grid-snap.ts` を共有、Alt で一時無効)
 - `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集。アンカーは Shift+クリック / 何も無い所 (どのオブジェクトの bbox にも入らない所) からのドラッグ (範囲選択) で複数選択し、まとめて移動。スムーズポイント (2 本のハンドルが一直線) のハンドルは反対側が角度だけ連動 (長さは独立、Illustrator 同様、`core/path/smooth-handle.ts`)。Alt+ドラッグで連動を切る
+- `lasso` (投げ縄) — アウトライン化済 path のアンカーを自由曲線で囲って選択する**だけ** (移動は白矢印のドラッグか矢印キー)。Shift で追加。事前に path を選んでいなくてよく、囲んだアンカーを持つ path を自動で active にする。ただし**アンカー選択は 1 path 分だけ** (描き始めに選んでいた path を優先、無ければ囲んだアンカーが最多の path)。複数 path にまたがるアンカー選択は前提外 (要るなら AnchorSelection を path ごとに持つ作り直しになる)
 - `text` — 空き領域クリックで IText 生成 (このモード中は既存 obj の selectable/evented を false に)
 - `pen-add` / `pen-remove` — アウトライン化済 path のアンカー追加 / 削除
+
+**アンカー選択は白矢印と投げ縄で共有** (`usecases/tools/anchor-selection.ts` の 1 インスタンスを両ツールに注入、GridSnap と同型)。ツールを持ち替えても残る。ペン + / − は入った時点でクリア (アンカー数が変わると index がずれるため)、active path が変わったら CanvasInputController がクリア。
+
+**presenter / controller はモードもツールの種類も知らない**: ツールごとの違いは Tool interface のメソッドで答えさせる。presenter / controller にモード分岐や特定ツールの型を書かない (`test/tools-contract.test.ts` で各ツールの答えを固定)
+
+- アンカーの重ね描き (`presenter/anchor-overlay.ts`): 現在のツールの `getAnchorOverlay()` が返す ViewModel (選択中アンカー / 範囲選択の輪郭、`null` = 描かない) を描くだけ
+- 矢印キー (`controllers/keyboard.ts`): 現在のツールの `nudge(dx, dy)` に渡すだけ。動かしたら true で preventDefault。白矢印 / 投げ縄は選択中アンカーを動かす (`usecases/tools/move-selected-anchors.ts` を共有)
+- アンカー選択のクリア (`controllers/canvas-input.ts`): 白矢印ではなく共有の `AnchorSelection` を直接クリア
 
 手のひら (`usecases/tools/hand-tool.ts`) は **Mode ではない**: CanvasInputController が中ボタン mousedown を現行モードに関係なくこのツールへ routing する一時ツール (toolbar ボタンも無い)。
 

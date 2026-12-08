@@ -9,6 +9,7 @@ import { computeOverlayLayout, hitTestAnchorAt } from '../../core/path/overlay-l
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -17,6 +18,10 @@ import type {
 import type { State } from '../../core/state-interface';
 import penRemoveToolIcon from './icons/pen-remove-tool.svg';
 import penRemoveCursor from './icons/pen-remove-cursor.svg';
+import { AnchorSelection } from './anchor-selection';
+
+// アンカー / ハンドルは見せる (手がかり) が、選択も範囲選択も持たない
+const ANCHOR_OVERLAY: AnchorOverlayView = { selectedAnchors: new Set(), selectionOutline: null };
 
 export class PenRemoveTool implements Tool {
   readonly descriptor: ToolDescriptor = {
@@ -26,8 +31,12 @@ export class PenRemoveTool implements Tool {
     cursor: { kind: 'svg', svg: penRemoveCursor, hotX: 5, hotY: 20 },
   };
 
+  /** @param anchorSelection 白矢印 / 投げ縄と共有するアンカー選択。アンカー数が変わると
+   *  index がずれるので、このツールに入った時点でクリアする。 */
+  constructor(private readonly anchorSelection: AnchorSelection = new AnchorSelection()) {}
+
   onActivate(_state: State): void {
-    /* no-op */
+    this.anchorSelection.clear();
   }
   onDeactivate(state: State): void {
     state.setCursor('');
@@ -87,5 +96,13 @@ export class PenRemoveTool implements Tool {
   }
   onCanvasMouseDown(_e: CanvasMouseDownInput, _state: State): void {
     /* no-op */
+  }
+
+  getAnchorOverlay(): AnchorOverlayView {
+    return ANCHOR_OVERLAY;
+  }
+
+  nudge(_worldDx: number, _worldDy: number, _state: State): boolean {
+    return false; // 矢印キーに意味が無い
   }
 }

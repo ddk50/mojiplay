@@ -17,7 +17,7 @@
 
 import type { State, Mode } from '../core/state-interface';
 import type { Tool } from '../usecases/tools/tool-interface';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { AnchorSelection } from '../usecases/tools/anchor-selection';
 import type { CanvasInputController, CanvasInputControllerDeps } from './canvas-input-interface';
 import { buildPointerInput } from '../presenter/canvas-coords';
 import { getUpperCanvasEl } from '../presenter/fabric-internals';
@@ -26,7 +26,7 @@ import { zoomCanvasByWheel } from '../presenter/zoom-canvas-by-wheel';
 export class CanvasInputControllerImpl implements CanvasInputController {
   private readonly state: State;
   private readonly tools: Record<Mode, Tool>;
-  private readonly selectCharTool: SelectCharTool;
+  private readonly anchorSelection: AnchorSelection;
   private readonly handTool: Tool;
   private readonly canvas: fabric.Canvas;
   private readonly upperCanvas: HTMLCanvasElement;
@@ -35,7 +35,7 @@ export class CanvasInputControllerImpl implements CanvasInputController {
   constructor(deps: CanvasInputControllerDeps) {
     this.state = deps.state;
     this.tools = deps.tools;
-    this.selectCharTool = deps.selectCharTool;
+    this.anchorSelection = deps.anchorSelection;
     this.handTool = deps.handTool;
     this.canvas = deps.canvas;
     this.upperCanvas = getUpperCanvasEl(deps.canvas);
@@ -134,13 +134,13 @@ export class CanvasInputControllerImpl implements CanvasInputController {
   /** fabric の selection:cleared。overlay クリア + アンカー選択リセット。 */
   readonly onSelectionCleared = (): void => {
     this.state.clearOverlay();
-    this.selectCharTool.clearSelectedAnchors();
+    this.anchorSelection.clear();
   };
 
   /** fabric の selection:created / selection:updated 共通 handler。 */
   readonly onSelectionChanged = (): void => {
     this.state.clearOverlay();
-    this.selectCharTool.clearSelectedAnchors();
+    this.anchorSelection.clear();
     this.tools[this.state.getCurrentMode()].onSelectionChanged(this.state);
   };
 

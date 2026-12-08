@@ -135,3 +135,35 @@ export function anchorsInScreenRect(layout: OverlayScreenLayout, rect: ScreenRec
     .filter((a) => a.sx >= left && a.sx <= right && a.sy >= top && a.sy <= bottom)
     .map((a) => a.anchorIndex);
 }
+
+/**
+ * 投げ縄 (自由曲線で囲む) に入ったアンカーの index 一覧。polygon は screen 座標の点列で、
+ * 最後の点と最初の点を暗黙に結んで閉じる。自己交差していても even-odd 規則で判定する。
+ * 3 点未満は面積が無いので空。
+ */
+export function anchorsInScreenPolygon(
+  layout: OverlayScreenLayout,
+  polygon: ReadonlyArray<{ readonly x: number; readonly y: number }>,
+): number[] {
+  if (polygon.length < 3) return [];
+  return layout.anchors
+    .filter((a) => isPointInPolygon(a.sx, a.sy, polygon))
+    .map((a) => a.anchorIndex);
+}
+
+// ray casting (+x 方向の半直線と辺の交差数が奇数なら内側)。
+function isPointInPolygon(
+  x: number,
+  y: number,
+  polygon: ReadonlyArray<{ readonly x: number; readonly y: number }>,
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}

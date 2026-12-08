@@ -1,16 +1,16 @@
-// 矢印キーで選択中アンカーを world delta 分ずらす use case (select-char モード)。
+// 矢印キーで現在のツールに微小移動 (nudge) を頼む use case。
 //
 // 旧 KeyboardController.onKeyDownBubble に inline で書かれていた arrow → direction →
-// step → tool 呼び出しを 2 段階に分解:
-//   - arrowKeyToDirection: pure function (key → 方向 enum)。test 容易。
-//   - moveSelectedAnchorsByArrow: orchestration (selection 有無チェック + tool 呼び出し)。
+// step → tool 呼び出しを分解:
+//   - arrowKeyToDirection / arrowStepMagnitude: pure function。test 容易。
+//   - nudgeByArrow: direction × magnitude を world delta にして tool.nudge へ。
+//     何を動かすか (選択中アンカー等) はツールが決める。モード分岐はここにも controller にも無い。
 //     act したかを bool で返す (controller 側で preventDefault するか判定するため)。
 //
-// 修飾子チェック (no ctrl/meta/alt)、mode チェック、入力欄 focus チェックは
-// controller 側 (event filter) に残す。
+// 修飾子チェック (no ctrl/meta/alt)、入力欄 focus チェックは controller 側 (event filter) に残す。
 
 import type { State } from '../../core/state-interface';
-import type { SelectCharTool } from '../tools/select-char-tool';
+import type { Tool } from '../tools/tool-interface';
 
 export type ArrowDirection = 'left' | 'right' | 'up' | 'down';
 
@@ -49,17 +49,15 @@ function directionToDelta(d: ArrowDirection): { dx: number; dy: number } {
 }
 
 /**
- * 選択中アンカーを direction × magnitude だけ移動する。
- * @returns true なら act した (controller 側で preventDefault 推奨)、false なら no-op。
+ * 現在のツールに direction × magnitude の world delta で nudge を頼む。
+ * @returns true ならツールが act した (controller 側で preventDefault 推奨)、false なら no-op。
  */
-export function moveSelectedAnchorsByArrow(
+export function nudgeByArrow(
   state: State,
-  tool: SelectCharTool,
+  tool: Tool,
   direction: ArrowDirection,
   magnitude: number,
 ): boolean {
-  if (tool.getSelectedAnchorIndices().size === 0) return false;
   const { dx, dy } = directionToDelta(direction);
-  tool.moveSelectedAnchorsBy(state, dx * magnitude, dy * magnitude);
-  return true;
+  return tool.nudge(dx * magnitude, dy * magnitude, state);
 }

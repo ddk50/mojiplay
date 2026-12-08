@@ -12,25 +12,25 @@
 // は fabric event chain の trigger で binding table のモデル外なので inline 残す。
 // (text:editing:exited → State.handleTextEditingExited → 文字分割の経路を起動)
 
-import type { State } from '../core/state-interface';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { State, Mode } from '../core/state-interface';
+import type { Tool } from '../usecases/tools/tool-interface';
 import type { MenuActions } from '../menu-action-registry';
 import type { KeyboardController, KeyboardControllerDeps } from './keyboard-interface';
 import {
   arrowKeyToDirection,
   arrowStepMagnitude,
-  moveSelectedAnchorsByArrow,
-} from '../usecases/menu/move-selected-anchors-by-arrow';
+  nudgeByArrow,
+} from '../usecases/menu/nudge-by-arrow';
 import { matchKeyBinding, type BindingContext } from '../usecases/menu/key-binding';
 
 export class KeyboardControllerImpl implements KeyboardController {
   private readonly state: State;
-  private readonly selectCharTool: SelectCharTool;
+  private readonly tools: Record<Mode, Tool>;
   private readonly menuActions: MenuActions;
 
   constructor(deps: KeyboardControllerDeps) {
     this.state = deps.state;
-    this.selectCharTool = deps.selectCharTool;
+    this.tools = deps.tools;
     this.menuActions = deps.menuActions;
   }
 
@@ -69,19 +69,14 @@ export class KeyboardControllerImpl implements KeyboardController {
 
     if (this.dispatchBinding(e, 'bubble')) return;
 
-    // 矢印キー: select-char モードで選択中アンカーを world delta で平行移動。
+    // 矢印キー: 現在のツールに nudge を頼む (何を動かすか / 動かすかはツールが決める)。
     // parameterized (direction + magnitude) なので binding table に乗らず inline。
-    if (
-      this.state.getCurrentMode() === 'select-char' &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      !this.isTextFieldFocused()
-    ) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !this.isTextFieldFocused()) {
       const dir = arrowKeyToDirection(e.key);
       if (dir) {
         const magnitude = arrowStepMagnitude(e.shiftKey);
-        if (moveSelectedAnchorsByArrow(this.state, this.selectCharTool, dir, magnitude)) {
+        const tool = this.tools[this.state.getCurrentMode()];
+        if (nudgeByArrow(this.state, tool, dir, magnitude)) {
           e.preventDefault();
         }
       }
