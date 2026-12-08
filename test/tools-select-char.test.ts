@@ -681,3 +681,98 @@ describe('SelectCharTool: 範囲選択 (marquee)', () => {
     expect(tool.isDragging()).toBe(false);
   });
 });
+
+describe('SelectCharTool: スムーズポイントのハンドル連動', () => {
+  // anchor 1 (50,50) は incoming (40,50) と outgoing (70,50) が一直線 = スムーズ。
+  // 長さは 10 と 20 で違う (Illustrator 同様、長さは連動させない)。
+  function smoothPath(outgoing = { x: 70, y: 50 }, incoming = { x: 40, y: 50 }): PathCommand[] {
+    return [
+      { type: 'M', to: { x: 0, y: 0 } },
+      { type: 'C', c1: { x: 0, y: 20 }, c2: incoming, to: { x: 50, y: 50 } },
+      { type: 'C', c1: outgoing, c2: { x: 100, y: 20 }, to: { x: 100, y: 0 } },
+    ];
+  }
+
+  test('片方のハンドルを動かすと反対側が一直線を保って回転する (長さはそのまま)', async () => {
+    const { state } = await setupWithPath(smoothPath());
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(40, 50), state); // incoming ハンドルを掴む
+    tool.onPointerMove(pointer(40, 40), state); // 左上 45° へ
+    tool.onPointerUp(pointer(40, 40), state);
+
+    const cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[1].c2).toEqual({ x: 40, y: 40 });
+    expect(cmds[2].c1.x).toBeCloseTo(50 + 20 / Math.SQRT2); // 右下 45°、長さ 20 のまま
+    expect(cmds[2].c1.y).toBeCloseTo(50 + 20 / Math.SQRT2);
+    expect(cmds[1].to).toEqual({ x: 50, y: 50 }); // アンカーは動かない
+  });
+
+  test('Alt+ドラッグは掴んだハンドルだけ動く (コーナー化)', async () => {
+    const { state } = await setupWithPath(smoothPath());
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(40, 50, { altKey: true }), state);
+    tool.onPointerMove(pointer(40, 40, { altKey: true }), state);
+    tool.onPointerUp(pointer(40, 40, { altKey: true }), state);
+
+    const cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[1].c2).toEqual({ x: 40, y: 40 });
+    expect(cmds[2].c1).toEqual({ x: 70, y: 50 });
+  });
+
+  test('ドラッグ途中で Alt を押すと反対側は元の位置に戻る (離すと再び連動)', async () => {
+    const { state } = await setupWithPath(smoothPath());
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(40, 50), state);
+    tool.onPointerMove(pointer(40, 40), state);
+    tool.onPointerMove(pointer(40, 40, { altKey: true }), state);
+    let cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[2].c1).toEqual({ x: 70, y: 50 });
+
+    tool.onPointerMove(pointer(50, 40), state); // Alt を離して真上へ
+    cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[2].c1.x).toBeCloseTo(50);
+    expect(cmds[2].c1.y).toBeCloseTo(70);
+    tool.onPointerUp(pointer(50, 40), state);
+  });
+
+  test('角のある点 (一直線でない) は掴んだハンドルだけ動く', async () => {
+    const { state } = await setupWithPath(smoothPath({ x: 60, y: 60 }));
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(40, 50), state);
+    tool.onPointerMove(pointer(40, 40), state);
+    tool.onPointerUp(pointer(40, 40), state);
+
+    const cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[2].c1).toEqual({ x: 60, y: 60 });
+  });
+
+  test('反対側の長さが 0 (アンカーと重なっている) なら連動しない', async () => {
+    const { state } = await setupWithPath(smoothPath({ x: 50, y: 50 }));
+    const tool = new SelectCharTool();
+
+    tool.onPointerDown(pointer(40, 50), state);
+    tool.onPointerMove(pointer(40, 40), state);
+    tool.onPointerUp(pointer(40, 40), state);
+
+    const cmds = commandsOf(state) as Extract<PathCommand, { type: 'C' }>[];
+    expect(cmds[2].c1).toEqual({ x: 50, y: 50 });
+  });
+
+  test('連動したドラッグは 1 回の undo で両方のハンドルが元に戻る', async () => {
+    const { state } = await setupWithPath(smoothPath());
+    const tool = new SelectCharTool();
+    const before = commandsOf(state);
+
+    tool.onPointerDown(pointer(70, 50), state); // outgoing 側を掴んでも同じ
+    tool.onPointerMove(pointer(70, 80), state);
+    tool.onPointerUp(pointer(70, 80), state);
+    expect(state.linearizeHistory()).toHaveLength(1);
+
+    state.undo();
+    expect(commandsOf(state)).toEqual(before);
+  });
+});

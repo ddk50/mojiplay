@@ -2,6 +2,8 @@
 //
 // 役割:
 //   - アウトライン化済 fabric.Path のアンカー / ベジェハンドルを掴んでドラッグ移動
+//   - スムーズポイント (2 本のハンドルが一直線) のハンドルは、反対側も一直線を保つよう
+//     回転して追従する (長さはそのまま、Illustrator と同じ)。Alt+ドラッグで連動を切る
 //   - アンカーの複数選択: Shift+クリック、または何も無い所からのドラッグで範囲選択
 //     (marquee、Shift で追加)。選択中アンカーのどれかを掴んで動かすと全部まとめて動く
 //   - 何にもヒットしない時はホストの選択 (= パス全体ドラッグ) に道を譲る
@@ -18,6 +20,7 @@
 import type { Point, HandleRef } from '../../core/path/types';
 import { Path } from '../../core/path/path';
 import { worldDeltaToPathLocalDelta } from '../../core/path/coords';
+import { isSmoothAt, rotateOppositeHandle } from '../../core/path/smooth-handle';
 import {
   anchorsInScreenRect,
   computeOverlayLayout,
@@ -54,6 +57,14 @@ type SelectCharDragState =
       readonly handle: HandleRef;
       readonly startWorld: Point;
       readonly originalPath: Path;
+      // ドラッグ開始時にスムーズポイントだった場合の反対側ハンドル (連動先)。
+      // コーナーポイント / 長さ 0 のハンドルなら null (= 掴んだハンドルだけ動く)。
+      // 連動するかは移動のたびに Alt で決める (途中で押しても離しても破綻しない)。
+      readonly link: {
+        readonly opposite: HandleRef;
+        readonly anchor: Point;
+        readonly oppositeOriginal: Point;
+      } | null;
     }
   | {
       // 範囲選択 (marquee)。スクリーン座標で矩形を持ち、囲んだアンカーを選択する。
@@ -169,6 +180,12 @@ export class SelectCharTool implements Tool {
         handle: hitHandle.handle,
         startWorld: { x: e.worldX, y: e.worldY },
         originalPath: snapshot.path,
+        link: findSmoothLink(
+          snapshot.path,
+          hitHandle.anchorIndex,
+          hitHandle.which,
+          hitHandle.handle,
+        ),
       };
       this.dragPath = path;
       this.beforeSnapshot = path.captureForHistory();
@@ -280,6 +297,17 @@ export class SelectCharTool implements Tool {
         }
       } else {
         updated = updated.moveHandle(drag.handle, dxLocal, dyLocal);
+        // スムーズポイント: 反対側を一直線に保つ (Alt 押下中は連動しない = コーナー化)
+        const link = drag.link;
+        const moved = updated.handlePoint(drag.handle);
+        if (link && !e.altKey && moved) {
+          const target = rotateOppositeHandle(link.anchor, moved, link.oppositeOriginal);
+          updated = updated.moveHandle(
+            link.opposite,
+            target.x - link.oppositeOriginal.x,
+            target.y - link.oppositeOriginal.y,
+          );
+        }
       }
       path.setPath(updated);
       state.requestRerender();
@@ -355,4 +383,25 @@ export class SelectCharTool implements Tool {
   onCanvasMouseDown(_e: CanvasMouseDownInput, _state: State): void {
     /* no-op */
   }
+}
+
+/**
+ * 掴んだハンドルの反対側ハンドルを探し、スムーズポイント (一直線) なら連動先として返す。
+ * Q の制御点は前後のアンカーで共有なので対象外 (アウトラインは C に正規化済みで通常出ない)。
+ */
+function findSmoothLink(
+  path: Path,
+  anchorIndex: number,
+  which: 'in' | 'out',
+  dragged: HandleRef,
+): { opposite: HandleRef; anchor: Point; oppositeOriginal: Point } | null {
+  const anchor = path.anchors().at(anchorIndex);
+  if (!anchor) return null;
+  const opposite = which === 'in' ? anchor.outgoingHandle : anchor.incomingHandle;
+  if (!opposite || opposite.kind === 'Q-c' || dragged.kind === 'Q-c') return null;
+  const draggedPt = path.handlePoint(dragged);
+  const oppositePt = path.handlePoint(opposite);
+  if (!draggedPt || !oppositePt) return null;
+  if (!isSmoothAt(anchor.point, draggedPt, oppositePt)) return null;
+  return { opposite, anchor: anchor.point, oppositeOriginal: oppositePt };
 }
