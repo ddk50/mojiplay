@@ -25,6 +25,8 @@ export class HandTool implements Tool {
     label: '手のひらツール (中ボタンドラッグ)',
     iconSvg:
       '<svg class="tool-icon" viewBox="0 0 16 16"><path d="M5 7V3.5a1 1 0 0 1 2 0V7m0-4.5v-1a1 1 0 0 1 2 0V7m0-4a1 1 0 0 1 2 0v5.5l1.6-1.6a1 1 0 0 1 1.4 1.4L10 13a3 3 0 0 1-2.2 1H7a3 3 0 0 1-3-3V4.5a1 1 0 0 1 1-1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    // Mode ではないので switchMode 経由では使われない (drag 中は setCursor('grabbing'))
+    cursor: { kind: 'keyword', value: 'grab' },
   };
 
   /** drag 中の直前 pointer 位置 (screen px)。null = drag していない。 */

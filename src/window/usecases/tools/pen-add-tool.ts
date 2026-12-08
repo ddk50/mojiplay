@@ -63,6 +63,7 @@ import type {
 } from './tool-interface';
 import type { State, PathHandle } from '../../core/state-interface';
 import penAddToolIcon from './icons/pen-add-tool.svg';
+import penAddCursor from './icons/pen-add-cursor.svg';
 
 interface PenAddDragState {
   readonly cmdIndex: number; // 分割した命令の前半 (新アンカー終端) の index
@@ -80,6 +81,7 @@ export class PenAddTool implements Tool {
     id: 'pen-add',
     label: 'アンカーポイント追加 (+ペン)',
     iconSvg: penAddToolIcon,
+    cursor: { kind: 'svg', svg: penAddCursor, hotX: 5, hotY: 22 },
   };
 
   private drag: PenAddDragState | null = null;

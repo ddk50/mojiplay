@@ -158,7 +158,18 @@ export class State implements StateContract {
   }
 
   setCursor(c: string): void {
-    this.upperCanvas.style.cursor = c;
+    // '' = 一時的な上書きの解除。空文字を直に入れると次の mousemove で fabric が
+    // 付け直すまで CSS 既定の矢印になるので、ツールの基本カーソルへ即座に戻す。
+    this.upperCanvas.style.cursor = c || (this.canvas.defaultCursor ?? '');
+  }
+
+  setToolCursor(css: string): void {
+    // fabric は mousemove ごとに空き領域 → defaultCursor / object 上 → hoverCursor を
+    // upperCanvas に付け直す。両方同じにして、object hover で move (十字) カーソルに
+    // 化けないようにする (Illustrator の選択ツール同様、矢印のまま)。
+    this.canvas.defaultCursor = css;
+    this.canvas.hoverCursor = css;
+    this.upperCanvas.style.cursor = css;
   }
 
   getActiveObjects(): ReadonlyArray<ObjectHandle> {
@@ -398,11 +409,7 @@ export class State implements StateContract {
     const isSelectMode = mode === 'select-group' || mode === 'select-char';
     const isPenMode = mode === 'pen-add' || mode === 'pen-remove';
     this.canvas.selection = isSelectMode;
-    this.canvas.defaultCursor = mode === 'text' ? 'text' : 'default';
-    // 白矢印 (select-char) は Illustrator の Direct Selection 同様に標準アローを維持
-    // (path 本体ホバーで move カーソルになると「十字」表示になり混乱する)。
-    this.canvas.hoverCursor =
-      mode === 'text' ? 'text' : mode === 'select-char' ? 'default' : 'move';
+    // カーソルは mode ではなく Tool が宣言する (setToolCursor、switchMode から呼ばれる)。
 
     this.canvas.forEachObject((o) => {
       o.selectable = isSelectMode;

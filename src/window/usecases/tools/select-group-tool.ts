@@ -23,6 +23,7 @@ import type {
 } from './tool-interface';
 import type { State, ObjectHandle } from '../../core/state-interface';
 import selectGroupToolIcon from './icons/select-group-tool.svg';
+import selectGroupCursor from './icons/select-group-cursor.svg';
 import { GridSnap } from './grid-snap';
 
 export class SelectGroupTool implements Tool {
@@ -30,6 +31,7 @@ export class SelectGroupTool implements Tool {
     id: 'select-group',
     label: 'グループ選択/移動 (黒矢印)',
     iconSvg: selectGroupToolIcon,
+    cursor: { kind: 'svg', svg: selectGroupCursor, hotX: 6, hotY: 3 },
   };
 
   /** @param snap 白矢印と共有するグリッドスナップ。 */

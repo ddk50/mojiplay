@@ -26,6 +26,8 @@ export class TextTool implements Tool {
     id: 'text',
     label: '文字入力 (T)',
     iconSvg: textToolIcon,
+    // テキスト挿入位置の精度は OS の I ビームが最適 (Illustrator も I ビーム系)
+    cursor: { kind: 'keyword', value: 'text' },
   };
 
   constructor(private getFontProps: FontPropsProvider) {}

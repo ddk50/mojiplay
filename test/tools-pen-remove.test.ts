@@ -116,13 +116,13 @@ describe('PenRemoveTool', () => {
     expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('pointer');
 
     tool.onPointerMove(pointer(500, 500), state);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 
-  test('active path 無しでは hover してもカーソルが空文字になる', () => {
+  test('active path 無しでは hover してもカーソルが基本カーソルに戻る', () => {
     const { state, fabricCanvas } = setupNoPath();
     const tool = new PenRemoveTool();
     tool.onPointerMove(pointer(0, 0), state);
-    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe('');
+    expect(fabricCanvas.upperCanvasEl.style.cursor).toBe(fabricCanvas.defaultCursor);
   });
 });

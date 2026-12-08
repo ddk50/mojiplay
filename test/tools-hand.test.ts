@@ -41,7 +41,16 @@ describe('HandTool', () => {
     tool.onPointerDown(pointer(0, 0), state);
     tool.onPointerUp(pointer(10, 10), state);
     expect(tool.isDragging()).toBe(false);
-    expect(canvas.upperCanvasEl.style.cursor).toBe('');
+    expect(canvas.upperCanvasEl.style.cursor).toBe(canvas.defaultCursor);
+  });
+
+  test('onPointerUp 後はツールの基本カーソル (setToolCursor) に即座に戻る', () => {
+    const { tool, state, canvas } = setup();
+    state.setToolCursor('url("pen.svg") 5 22, default');
+    tool.onPointerDown(pointer(0, 0), state);
+    expect(canvas.upperCanvasEl.style.cursor).toBe('grabbing');
+    tool.onPointerUp(pointer(10, 10), state);
+    expect(canvas.upperCanvasEl.style.cursor).toBe('url("pen.svg") 5 22, default');
   });
 
   test('down なしの move (hover) では viewport が動かない', () => {
@@ -67,6 +76,6 @@ describe('HandTool', () => {
     tool.onPointerDown(pointer(0, 0), state);
     tool.onDeactivate(state);
     expect(tool.isDragging()).toBe(false);
-    expect(canvas.upperCanvasEl.style.cursor).toBe('');
+    expect(canvas.upperCanvasEl.style.cursor).toBe(canvas.defaultCursor);
   });
 });

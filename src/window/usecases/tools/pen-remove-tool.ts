@@ -16,12 +16,14 @@ import type {
 } from './tool-interface';
 import type { State } from '../../core/state-interface';
 import penRemoveToolIcon from './icons/pen-remove-tool.svg';
+import penRemoveCursor from './icons/pen-remove-cursor.svg';
 
 export class PenRemoveTool implements Tool {
   readonly descriptor: ToolDescriptor = {
     id: 'pen-remove',
     label: 'アンカーポイント削除 (-ペン)',
     iconSvg: penRemoveToolIcon,
+    cursor: { kind: 'svg', svg: penRemoveCursor, hotX: 5, hotY: 20 },
   };
 
   onActivate(_state: State): void {

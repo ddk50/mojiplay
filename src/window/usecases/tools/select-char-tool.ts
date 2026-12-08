@@ -39,6 +39,7 @@ import type {
 import type { State, PathHandle } from '../../core/state-interface';
 import type { ObjectSnapshot } from '../../core/history/types';
 import selectCharToolIcon from './icons/select-char-tool.svg';
+import selectCharCursor from './icons/select-char-cursor.svg';
 import { GridSnap } from './grid-snap';
 
 type SelectCharDragState =
@@ -85,6 +86,7 @@ export class SelectCharTool implements Tool {
     id: 'select-char',
     label: '文字選択/カーニング (白矢印)',
     iconSvg: selectCharToolIcon,
+    cursor: { kind: 'svg', svg: selectCharCursor, hotX: 6, hotY: 3 },
   };
 
   private drag: SelectCharDragState | null = null;
