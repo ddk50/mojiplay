@@ -1,8 +1,9 @@
 // アンカー / ハンドルマーカーの contextTop 描画 (= Presenter)。
 //
-// select-char (白矢印) / pen-add / pen-remove モードで outline 化済 fabric.Path が
-// active なときに、アンカー (正方形) と ベジェハンドル (○ + 線) を描画する。
-// 元々 app.ts の drawAnchorOverlay 関数だったロジックをここに集約。
+// 現在のツールが getAnchorOverlay() で ViewModel (AnchorOverlayView) を返すとき、active な
+// outline 化済 fabric.Path のアンカー (正方形) / ベジェハンドル (○ + 線) / 選択中アンカー /
+// ドラッグ中の範囲選択の輪郭を描く。どのツールが何を出すかはツール側の責務で、ここは
+// モードもツールの種類も知らない (ツールを足しても presenter は変わらない)。
 //
 // 設計判断:
 //   - AnchorOverlayPresenter が fabric の after:render を **自分で購読** して描画する
@@ -10,25 +11,25 @@
 //   - DPI スケーリング: contextTop は retina 対応のため canvas.getRetinaScaling() を
 //     掛ける必要あり (詳細は CLAUDE.md「DPI スケーリング」)。
 
-import type { State } from '../core/state-interface';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { State, Mode } from '../core/state-interface';
+import type { Tool } from '../usecases/tools/tool-interface';
 import { computeOverlayLayout } from '../core/path/overlay-layout';
 import { getContextTop } from './fabric-internals';
 
 export interface AnchorOverlayPresenterDeps {
   state: State;
-  selectCharTool: SelectCharTool;
+  tools: Record<Mode, Tool>;
   canvas: fabric.Canvas;
 }
 
 export class AnchorOverlayPresenter {
   private readonly state: State;
-  private readonly selectCharTool: SelectCharTool;
+  private readonly tools: Record<Mode, Tool>;
   private readonly canvas: fabric.Canvas;
 
   constructor(deps: AnchorOverlayPresenterDeps) {
     this.state = deps.state;
-    this.selectCharTool = deps.selectCharTool;
+    this.tools = deps.tools;
     this.canvas = deps.canvas;
   }
 
@@ -41,7 +42,7 @@ export class AnchorOverlayPresenter {
   }
 
   private readonly onAfterRender = (): void => {
-    drawAnchorOverlay(this.state, this.selectCharTool, this.canvas);
+    drawAnchorOverlay(this.state, this.tools[this.state.getCurrentMode()], this.canvas);
   };
 }
 
@@ -57,22 +58,18 @@ const HANDLE_CIRCLE_R = 4;
 const HANDLE_FILL = '#ffffff';
 const HANDLE_STROKE = '#0066ff';
 
-// 白矢印の範囲選択 (marquee)。黒矢印の範囲選択 (drawing-screen の fabric.Canvas
+// 範囲選択の輪郭 (白矢印の矩形 / 投げ縄)。黒矢印の範囲選択 (drawing-screen の fabric.Canvas
 // selectionColor / selectionBorderColor / selectionDashArray) と同じ見た目に揃える。
 const MARQUEE_FILL = 'rgba(0, 102, 255, 0.08)';
 const MARQUEE_STROKE = '#0066ff';
 const MARQUEE_DASH = [5, 3];
 
-export function drawAnchorOverlay(
-  state: State,
-  selectCharTool: SelectCharTool,
-  canvas: fabric.Canvas,
-): void {
-  // 編集モードでなければ overlay 描画は不要。fabric は contextTop に範囲選択
+export function drawAnchorOverlay(state: State, tool: Tool, canvas: fabric.Canvas): void {
+  // アンカーを扱わないツールなら描画しない。fabric は contextTop に範囲選択
   // (marquee) や free-drawing を描画するので、無条件 clearContext すると
   // それらが消えてしまう (回帰防止)。
-  const mode = state.getCurrentMode();
-  if (mode !== 'select-char' && mode !== 'pen-add' && mode !== 'pen-remove') return;
+  const view = tool.getAnchorOverlay();
+  if (!view) return;
   const path = state.getActivePath();
   if (!path) return;
   const ctx = getContextTop(canvas);
@@ -111,31 +108,33 @@ export function drawAnchorOverlay(
     ctx.stroke();
   }
 
-  // Pass 3: アンカー四角 (最前面)。select-char モードでは選択中アンカーを
-  // 塗り潰し色違いで描画 (= Illustrator 流の "filled = selected")。
-  const selectedSet = mode === 'select-char' ? selectCharTool.getSelectedAnchorIndices() : null;
+  // Pass 3: アンカー四角 (最前面)。選択中アンカーは塗り潰し色違い
+  // (= Illustrator 流の "filled = selected")。
   ctx.strokeStyle = ANCHOR_STROKE;
   ctx.lineWidth = 1;
   for (const a of aCache) {
-    ctx.fillStyle =
-      selectedSet && selectedSet.has(a.anchorIndex) ? ANCHOR_SELECTED_FILL : ANCHOR_FILL;
+    ctx.fillStyle = view.selectedAnchors.has(a.anchorIndex) ? ANCHOR_SELECTED_FILL : ANCHOR_FILL;
     ctx.fillRect(a.sx - half, a.sy - half, ANCHOR_MARKER_PX, ANCHOR_MARKER_PX);
     ctx.strokeRect(a.sx - half, a.sy - half, ANCHOR_MARKER_PX, ANCHOR_MARKER_PX);
   }
 
-  // Pass 4: 範囲選択の矩形 (select-char のドラッグ中のみ)
-  const marquee = mode === 'select-char' ? selectCharTool.getMarqueeRect() : null;
-  if (marquee) {
-    const x = Math.min(marquee.x0, marquee.x1);
-    const y = Math.min(marquee.y0, marquee.y1);
-    const w = Math.abs(marquee.x1 - marquee.x0);
-    const h = Math.abs(marquee.y1 - marquee.y0);
-    ctx.fillStyle = MARQUEE_FILL;
-    ctx.fillRect(x, y, w, h);
+  // Pass 4: ドラッグ中の範囲選択の輪郭 (白矢印の矩形 / 投げ縄の軌跡など、形はツール次第)。
+  // 閉じた輪郭は塗り + 閉じる線あり、開いた輪郭 (投げ縄) はなぞった線だけ。
+  const outline = view.selectionOutline;
+  if (outline && outline.points.length >= 2) {
+    const [first, ...rest] = outline.points;
+    ctx.beginPath();
+    // 0.5 ずらしで 1px の線をくっきり (矩形の輪郭で効く)
+    ctx.moveTo(first.x + 0.5, first.y + 0.5);
+    for (const p of rest) ctx.lineTo(p.x + 0.5, p.y + 0.5);
+    if (outline.closed) {
+      ctx.closePath();
+      ctx.fillStyle = MARQUEE_FILL;
+      ctx.fill();
+    }
     ctx.strokeStyle = MARQUEE_STROKE;
     ctx.setLineDash(MARQUEE_DASH);
-    // 0.5 ずらしで 1px の線をくっきり
-    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.stroke();
     ctx.setLineDash([]);
   }
 

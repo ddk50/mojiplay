@@ -20,6 +20,7 @@
 import type { Point, HandleRef } from '../../core/path/types';
 import { Path } from '../../core/path/path';
 import { worldDeltaToPathLocalDelta } from '../../core/path/coords';
+import { moveSelectedAnchors } from './move-selected-anchors';
 import { isSmoothAt, rotateOppositeHandle } from '../../core/path/smooth-handle';
 import {
   anchorsInScreenRect,
@@ -31,6 +32,7 @@ import {
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -41,6 +43,7 @@ import type { ObjectSnapshot } from '../../core/history/types';
 import selectCharToolIcon from './icons/select-char-tool.svg';
 import selectCharCursor from './icons/select-char-cursor.svg';
 import { GridSnap } from './grid-snap';
+import { AnchorSelection } from './anchor-selection';
 
 type SelectCharDragState =
   | {
@@ -93,65 +96,54 @@ export class SelectCharTool implements Tool {
   private dragPath: PathHandle | null = null;
   // History 用: drag 開始時の snapshot を保持し、drag 終了時に Command を構築する
   private beforeSnapshot: ObjectSnapshot | null = null;
-  // 永続的なアンカー選択状態 (drag 開始/終了で消えない、shift クリックで蓄積)。
-  // 起点パスが切り替わったとき (object 切替 / 選択クリア) は app.ts 側から
-  // clearSelectedAnchors() を呼んで明示的にリセットする。
-  private selectedAnchors: Set<number> = new Set();
-
-  /** @param snap 黒矢印と共有するグリッドスナップ (設定はサイドバーから GridSnap に入る)。 */
-  constructor(private readonly snap: GridSnap = new GridSnap()) {}
+  /**
+   * @param snap 黒矢印と共有するグリッドスナップ (設定はサイドバーから GridSnap に入る)。
+   * @param selectedAnchors 投げ縄ツールと共有するアンカー選択 (drag 開始/終了やツール切替で
+   *   消えない、shift クリックで蓄積)。起点パスが切り替わったとき (object 切替 / 選択クリア) は
+   *   CanvasInputController が AnchorSelection を直接クリアする。
+   */
+  constructor(
+    private readonly snap: GridSnap = new GridSnap(),
+    private readonly selectedAnchors: AnchorSelection = new AnchorSelection(),
+  ) {}
 
   isDragging(): boolean {
     return this.drag !== null;
   }
 
-  /** 範囲選択中の矩形 (screen 座標)。AnchorOverlayPresenter が描画する。非ドラッグ時は null。 */
+  getAnchorOverlay(): AnchorOverlayView {
+    const r = this.getMarqueeRect();
+    return {
+      selectedAnchors: this.selectedAnchors.values(),
+      selectionOutline: r
+        ? {
+            points: [
+              { x: r.x0, y: r.y0 },
+              { x: r.x1, y: r.y0 },
+              { x: r.x1, y: r.y1 },
+              { x: r.x0, y: r.y1 },
+            ],
+            closed: true,
+          }
+        : null,
+    };
+  }
+
+  /** 範囲選択中の矩形 (screen 座標)。非ドラッグ時は null。 */
   getMarqueeRect(): ScreenRect | null {
     if (this.drag?.kind !== 'marquee') return null;
     const { startScreen: s, current: c } = this.drag;
     return { x0: s.x, y0: s.y, x1: c.x, y1: c.y };
   }
 
-  // 現在選択中のアンカー index 集合。app.ts の drawAnchorOverlay が
-  // 選択中アンカーを別色で描画するために参照する。
+  // 現在選択中のアンカー index 集合 (矢印キー移動の有無判定などで参照)。
   getSelectedAnchorIndices(): ReadonlySet<number> {
-    return this.selectedAnchors;
+    return this.selectedAnchors.values();
   }
 
-  clearSelectedAnchors(): void {
-    this.selectedAnchors.clear();
-  }
-
-  /**
-   * 選択中の全アンカーを world delta (worldDx, worldDy) で剛体移動 + history
-   * に push。矢印キー操作のエントリポイント。選択が空ならノーオペ。
-   */
-  moveSelectedAnchorsBy(state: State, worldDx: number, worldDy: number): void {
-    if (this.selectedAnchors.size === 0) return;
-    const path = state.getActivePath();
-    if (!path) return;
-
-    const before = path.captureForHistory();
-    const snapshot = path.snapshot();
-    const localDelta = worldDeltaToPathLocalDelta({ x: worldDx, y: worldDy }, snapshot.pathMatrix);
-
-    let updated = snapshot.path;
-    for (const idx of this.selectedAnchors) {
-      updated = updated.moveAnchor(idx, localDelta.x, localDelta.y);
-    }
-    path.setPath(updated);
-    path.finalizeEdit();
-    state.requestRerender();
-
-    const after = path.captureForHistory();
-    if (JSON.stringify(after) !== JSON.stringify(before)) {
-      state.pushCommand({
-        kind: 'objectChanged',
-        objectId: path.getId(),
-        before,
-        after,
-      });
-    }
+  /** 矢印キー: 選択中の全アンカーを world delta で剛体移動 + history に push。 */
+  nudge(worldDx: number, worldDy: number, state: State): boolean {
+    return moveSelectedAnchors(state, this.selectedAnchors, worldDx, worldDy);
   }
 
   onActivate(_state: State): void {
@@ -162,7 +154,7 @@ export class SelectCharTool implements Tool {
     this.drag = null;
     this.dragPath = null;
     this.beforeSnapshot = null;
-    this.selectedAnchors.clear();
+    // アンカー選択は残す (投げ縄 ⇄ 白矢印の切替で選択を引き継ぐため)。
     state.setCursor('');
   }
 
@@ -220,7 +212,7 @@ export class SelectCharTool implements Tool {
 
       this.drag = {
         kind: 'anchors',
-        anchorIndices: [...this.selectedAnchors],
+        anchorIndices: [...this.selectedAnchors.values()],
         startWorld: { x: e.worldX, y: e.worldY },
         originalPath: snapshot.path,
       };
@@ -238,7 +230,7 @@ export class SelectCharTool implements Tool {
         startScreen: { x: e.screenX, y: e.screenY },
         current: { x: e.screenX, y: e.screenY },
         additive: e.shiftKey,
-        baseSelection: e.shiftKey ? new Set(this.selectedAnchors) : new Set(),
+        baseSelection: e.shiftKey ? new Set(this.selectedAnchors.values()) : new Set(),
       };
       this.dragPath = path;
       return 'consumed';
@@ -258,7 +250,7 @@ export class SelectCharTool implements Tool {
       this.drag.current = { x: e.screenX, y: e.screenY };
       // ドラッグ中も囲んだアンカーを即座に選択表示 (離す前に結果が見える)
       const layout = computeOverlayLayout(this.dragPath.snapshot(), state.getViewportMatrix());
-      this.selectedAnchors = new Set([
+      this.selectedAnchors.replace([
         ...this.drag.baseSelection,
         ...anchorsInScreenRect(layout, this.getMarqueeRect()!),
       ]);
@@ -342,7 +334,7 @@ export class SelectCharTool implements Tool {
       if (moved < MARQUEE_CLICK_TOLERANCE) {
         // ドラッグしていない = 空きエリアのクリック。従来どおり (fabric に渡していた頃と同じ)
         // 選択解除。Shift クリックなら選択を保持する。
-        this.selectedAnchors = new Set(baseSelection);
+        this.selectedAnchors.replace(baseSelection);
         if (!additive) {
           this.selectedAnchors.clear();
           state.setActiveSelection([]);

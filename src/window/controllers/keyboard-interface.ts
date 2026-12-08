@@ -3,13 +3,14 @@
 // Impl は ./keyboard-controller.ts の KeyboardControllerImpl。test double は本
 // interface を object literal で満たせばよい。
 
-import type { State } from '../core/state-interface';
-import type { SelectCharTool } from '../usecases/tools/select-char-tool';
+import type { State, Mode } from '../core/state-interface';
+import type { Tool } from '../usecases/tools/tool-interface';
 import type { MenuActions } from '../menu-action-registry';
 
 export interface KeyboardControllerDeps {
   state: State;
-  selectCharTool: SelectCharTool;
+  /** 矢印キーを現在のツールの nudge に渡すため。 */
+  tools: Record<Mode, Tool>;
   menuActions: MenuActions;
 }
 

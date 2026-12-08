@@ -149,6 +149,13 @@ export class State implements StateContract {
     return p ? this.makePathHandle(p) : null;
   }
 
+  getOutlinedPaths(): ReadonlyArray<PathHandle> {
+    return this.canvas
+      .getObjects()
+      .filter((o) => o.type === 'path' && o.data?.outlined)
+      .map((o) => this.makePathHandle(o as fabric.Path));
+  }
+
   getViewportMatrix(): Mat2x3 {
     return this.canvas.viewportTransform as unknown as Mat2x3;
   }
@@ -407,7 +414,8 @@ export class State implements StateContract {
   setMode(mode: Mode): void {
     this.currentMode = mode;
     const isSelectMode = mode === 'select-group' || mode === 'select-char';
-    const isPenMode = mode === 'pen-add' || mode === 'pen-remove';
+    // active path のアンカーを触るモード (object は選べないが、選択中の path は維持する)
+    const isAnchorMode = mode === 'pen-add' || mode === 'pen-remove' || mode === 'lasso';
     this.canvas.selection = isSelectMode;
     // カーソルは mode ではなく Tool が宣言する (setToolCursor、switchMode から呼ばれる)。
 
@@ -421,8 +429,8 @@ export class State implements StateContract {
     });
 
     this.clearOverlay();
-    // ペンモードでは選択中パスを維持する (= IText 編集中の commit は別経路)。
-    if (!isSelectMode && !isPenMode) this.canvas.discardActiveObject();
+    // ペン / 投げ縄モードでは選択中パスを維持する (= IText 編集中の commit は別経路)。
+    if (!isSelectMode && !isAnchorMode) this.canvas.discardActiveObject();
     this.canvas.requestRenderAll();
   }
 

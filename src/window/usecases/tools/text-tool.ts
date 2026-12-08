@@ -11,6 +11,7 @@
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -62,5 +63,13 @@ export class TextTool implements Tool {
   onCanvasMouseDown(e: CanvasMouseDownInput, state: State): void {
     if (e.hasTarget) return;
     state.createTextAt(e.worldX, e.worldY, this.getFontProps());
+  }
+
+  getAnchorOverlay(): AnchorOverlayView | null {
+    return null; // アンカーを扱わない
+  }
+
+  nudge(_worldDx: number, _worldDy: number, _state: State): boolean {
+    return false; // 矢印キーに意味が無い
   }
 }

@@ -12,6 +12,7 @@
 import type {
   Tool,
   ToolDescriptor,
+  AnchorOverlayView,
   PointerInput,
   PointerHandled,
   MovingTarget,
@@ -71,5 +72,13 @@ export class HandTool implements Tool {
   }
   onCanvasMouseDown(_e: CanvasMouseDownInput, _state: State): void {
     /* no-op */
+  }
+
+  getAnchorOverlay(): AnchorOverlayView | null {
+    return null; // アンカーを扱わない
+  }
+
+  nudge(_worldDx: number, _worldDy: number, _state: State): boolean {
+    return false; // 矢印キーに意味が無い
   }
 }
