@@ -12,6 +12,7 @@
     "watch:renderer": "node esbuild.renderer.mjs --watch",
     "bundle:vendor": "esbuild node_modules/fontkit/dist/browser-module.mjs --bundle --format=iife --global-name=fontkit --outfile=public/vendor/fontkit.js --platform=browser --minify",
     "bundle:fabric": "cp node_modules/fabric/dist/fabric.min.js public/vendor/fabric.min.js",
+    "splash:bmp": "electron scripts/render-splash-bmp.cjs",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --win --dir",
     "dist:win": "npm run build && electron-builder --win --x64",
@@ -67,7 +68,8 @@
       ]
     },
     "portable": {
-      "artifactName": "${productName}-${version}-portable-${arch}.exe"
+      "artifactName": "${productName}-${version}-portable-${arch}.exe",
+      "splashImage": "build/splash.bmp"
     }
   },
   "allowScripts": {

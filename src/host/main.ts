@@ -45,7 +45,40 @@ log.info(
 log.info(`[startup] PORTABLE_EXECUTABLE_DIR=${process.env.PORTABLE_EXECUTABLE_DIR ?? '(unset)'}`);
 log.info(`[startup] log dir resolved to: ${LOG_DIR}`);
 
-function createWindow(): BrowserWindow {
+// 起動時刻 (起動の遅さを切り分けるため、各段階の経過時間をログに残す)。
+// portable exe の展開時間はこのプロセスが始まる前なので、ここには含まれない。
+const startedAt = Date.now();
+const elapsed = (): string => `+${Date.now() - startedAt}ms`;
+
+// ── スプラッシュ: メインウィンドウの描画準備ができるまで出す ──────────────────
+//
+// portable exe の展開中 (このプロセスが始まる前) は electron-builder の
+// portable.splashImage (build/splash.bmp) が出る。展開が終わってこのプロセスが動き出したら
+// 同じ見た目のこのウィンドウに引き継ぎ、メインウィンドウの ready-to-show で閉じる。
+function createSplash(): BrowserWindow {
+  const splash = new BrowserWindow({
+    width: 480,
+    height: 270,
+    useContentSize: true,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    center: true,
+    show: false,
+    backgroundColor: '#f8fafd',
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  splash.once('ready-to-show', () => {
+    if (!splash.isDestroyed()) splash.show();
+    log.info(`[startup] splash shown (${elapsed()})`);
+  });
+  splash.loadFile(path.join(__dirname, '..', '..', 'public', 'splash.html'));
+  return splash;
+}
+
+function createWindow(splash?: BrowserWindow): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -59,7 +92,17 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  win.once('ready-to-show', () => win.show());
+  const closeSplash = (): void => {
+    if (splash && !splash.isDestroyed()) splash.destroy();
+  };
+  win.once('ready-to-show', () => {
+    win.show();
+    closeSplash();
+    log.info(`[startup] main window shown (${elapsed()})`);
+  });
+  // 読み込みに失敗しても / ready-to-show 前に閉じられてもスプラッシュを残さない
+  win.webContents.once('did-fail-load', closeSplash);
+  win.once('closed', closeSplash);
   // dist/host/main.js → project_root/public/index.html (2 階層上 + public)
   win.loadFile(path.join(__dirname, '..', '..', 'public', 'index.html'));
   wireCloseGuard(win);
@@ -99,7 +142,7 @@ app.whenReady().then(() => {
   // IPC 入口の handler を全部 ipcMain.handle に登録。詳細は host/ipc.ts。
   registerIpcHandlers();
 
-  createWindow();
+  createWindow(createSplash());
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
