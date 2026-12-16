@@ -99,6 +99,20 @@ describe('SelectGroupTool', () => {
     expect(state.getActiveObjects()).toEqual([loneH]);
   });
 
+  test('グループ無しの object はグループと一緒に選んでも落ちない (Shift+クリックで足せる)', async () => {
+    // 点点 (g1) を選んだ状態で、どのグループにも属さない「カ」を Shift+クリックで足す
+    const { state, tool } = setup();
+    await seedTexts(state, [undefined, 'g1', 'g1', 'g2']);
+    const [kaH, d1H, d2H] = state.getAllObjects();
+    state.setActiveSelection([d1H, d2H, kaH]);
+
+    tool.onSelectionChanged(state);
+
+    const active = state.getActiveObjects();
+    expect(active).toHaveLength(3);
+    expect(active).toEqual(expect.arrayContaining([kaH, d1H, d2H]));
+  });
+
   test('空選択は no-op', () => {
     const { state, tool } = setup();
 

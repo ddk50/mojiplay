@@ -1,7 +1,8 @@
 // 黒矢印 (SelectGroup) ツール。
 //
-// 1 文字をクリック / marquee 範囲選択した時に、同じ groupId を共有する
-// 全文字に選択を自動展開する。これにより「単語/文字列単位」が選択粒度になる。
+// 1 文字をクリック / marquee 範囲選択した時に、同じ最外グループ (data.groups[0]) を
+// 共有する全オブジェクトに選択を自動展開する。これにより「グループ単位」が選択粒度になる
+// (グループの規則は core/object-groups.ts、グループ化 / 解除は usecases/menu/group-selection.ts)。
 //
 // pointer 系イベント (down/move/up) はすべて no-op で、fabric の通常選択動作に
 // 任せる。展開は selection:created / selection:updated 後に host が呼ぶ

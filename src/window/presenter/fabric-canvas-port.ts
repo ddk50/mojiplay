@@ -69,8 +69,9 @@ export class FabricCanvasPort implements CanvasPort {
       });
     }
 
-    // data (objectId / type / その他 custom field) を snapshot から復元。
-    obj.data = { ...obj.data, ...snapshot.data };
+    // data (objectId / type / その他 custom field) を snapshot から丸ごと復元
+    // (state-jump。merge だと snapshot に無い key — 例: グループ化 undo 時の groups — が残る)。
+    obj.data = { ...snapshot.data };
 
     obj.setCoords();
   }

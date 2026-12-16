@@ -4,13 +4,14 @@ import { duplicateSnapshots } from '../src/window/core/duplicate-snapshots';
 import { composeCommands } from '../src/window/core/history/compose';
 import type { Command, ObjectSnapshot } from '../src/window/core/history/types';
 import type { ObjectId } from '../src/window/core/object-id';
+import type { GroupId } from '../src/window/core/group-id';
 
-function seqIds(): { newObjectId: () => ObjectId; newGroupId: () => string } {
+function seqIds(): { newObjectId: () => ObjectId; newGroupId: () => GroupId } {
   let o = 0;
   let g = 0;
   return {
     newObjectId: () => `new-${++o}` as ObjectId,
-    newGroupId: () => `ng-${++g}`,
+    newGroupId: () => `ng-${++g}` as GroupId,
   };
 }
 
@@ -35,20 +36,38 @@ describe('duplicateSnapshots', () => {
     expect(c.top).toBe(27);
   });
 
-  test('同じ元 groupId は同じ新 groupId を共有し、別 groupId は別になる', () => {
+  test('入れ子グループの各段を再マップ: 同じ元 ID は同じ新 ID、別 ID は別', () => {
     const out = duplicateSnapshots(
-      [snap('a', { groupId: 'g1' }), snap('b', { groupId: 'g1' }), snap('c', { groupId: 'g2' })],
+      [
+        snap('a', { groups: ['g0', 'g1'] as GroupId[] }),
+        snap('b', { groups: ['g0', 'g1'] as GroupId[] }),
+        snap('c', { groups: ['g0', 'g2'] as GroupId[] }),
+      ],
       { x: 0, y: 0 },
       seqIds(),
     );
-    expect(out.map((s) => s.data.groupId)).toEqual(['ng-1', 'ng-1', 'ng-2']);
+    expect(out.map((s) => s.data.groups)).toEqual([
+      ['ng-1', 'ng-2'],
+      ['ng-1', 'ng-2'],
+      ['ng-1', 'ng-3'],
+    ]);
   });
 
-  test('groupId 無しは無しのまま (新規発行しない)', () => {
+  test('旧形式 groupId は groups に正規化して再マップ (groupId は消える)', () => {
+    const out = duplicateSnapshots(
+      [snap('a', { groupId: 'g1' }), snap('b', { groupId: 'g1' })],
+      { x: 0, y: 0 },
+      seqIds(),
+    );
+    expect(out.map((s) => s.data.groups)).toEqual([['ng-1'], ['ng-1']]);
+    expect(out[0].data.groupId).toBeUndefined();
+  });
+
+  test('グループ無しは無しのまま (新規発行しない)', () => {
     const ids = seqIds();
     const spy = jest.spyOn(ids, 'newGroupId');
     const [c] = duplicateSnapshots([snap('a')], { x: 0, y: 0 }, ids);
-    expect(c.data.groupId).toBeUndefined();
+    expect(c.data.groups).toBeUndefined();
     expect(spy).not.toHaveBeenCalled();
   });
 

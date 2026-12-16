@@ -152,7 +152,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 
 `populateStyleList` を free function のまま置いてあるのは、**SidebarController (family change 時) と SidebarPresenter (選択同期時) の両方から呼ぶため**。Presenter のメソッドにすると Controller → Presenter を蹴る経路ができてしまう。
 
-### 6 Controllers (`window/controllers/`)
+### 7 Controllers (`window/controllers/`)
 
 | Controller              | 入力                                                  | dispatch 先                                     |
 | ----------------------- | ----------------------------------------------------- | ----------------------------------------------- |
@@ -162,6 +162,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 | `ToolbarController`     | mode button click                                     | `switchMode` + is-active class 追従             |
 | `SidebarController`     | sidebar の input/button (font / 変形 / snap / action) | `state.applyPropsToSelection` / MenuAction      |
 | `ViewController`        | window resize / close guard / docStatus               | canvas resize / title bar / close guard         |
+| `ContextMenuController` | upperCanvas の右クリック (contextmenu)                | MenuAction (項目は `presenter/context-menu.ts`) |
 
 各 Controller は `xxx-interface.ts` + `xxx.ts` の 2 ファイル組。consumer は interface 側に依存。`attach()` / `detach()` は self-wiring。
 
@@ -173,11 +174,28 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 
 ### 文字モデル (コードからは見えにくい)
 
-ユーザーが `fabric.IText` 編集を完了すると、`State.handleTextEditingExited` (`text:editing:exited` hook) が **1 文字ごとの `fabric.Text` オブジェクト**に分割。各文字は `data: { groupId, charIndex, sourceText }` を保持、同じ IText から生成された文字は同じ `groupId`。文字間隔は fabric の `__charBounds` 内部測定でペアワイズカーニング保持。「単語」は `groupId` でリンクされた N 個の独立 fabric.Object。
+ユーザーが `fabric.IText` 編集を完了すると、`State.handleTextEditingExited` (`text:editing:exited` hook) が **1 文字ごとの `fabric.Text` オブジェクト**に分割。各文字は `data: { groups: [gid], charIndex, sourceText }` を保持、同じ IText から生成された文字は同じグループ (初期状態で 1 単語 = 1 グループ)。文字間隔は fabric の `__charBounds` 内部測定でペアワイズカーニング保持。
+
+### グループ (`core/object-groups.ts`)
+
+- **fabric.Group は使わない**。各 object の `data.groups` = 所属グループ ID の入れ子スタック (外側 → 内側) で表す。木構造 (内側のメンバーは外側のメンバー)
+- **グループの最小単位 = canvas 上の 1 object** (1 文字 Text / 1 本の Path)。それより細かく分けるのはグループ解除ではなく下の「複合パスを解除」
+- グループ化 Ctrl+G / 解除 Ctrl+Shift+G (`usecases/menu/group-selection.ts`、Illustrator 準拠で 1 段ずつ解除)。規則は pure な `planGroup` / `planUngroup`、State は `setObjectGroups` (世界座標 before/after を返す primitive) のみ
+- 黒矢印は**最外グループ** (`groups[0]`) で選択展開
+- 右クリックメニュー (`#drawing-context-menu`、項目は `data-action`) にも グループ / グループ解除。できない時は disabled 表示。有効判定は `menu-action-registry.ts` の `makeMenuAvailability` (未登録 action は常に有効)。右クリックした所の未選択 object を先に選ぶ (`State.selectObjectAtIfUnselected`)。右ボタンの mousedown はツールに渡さない
+- 旧形式 `data.groupId` (入れ子無し) は読むとき `groupPathOf` で `[groupId]` とみなす。書くときは `withGroupPath` で `groups` に正規化。`data.groupId` / `data.groups` を直接読まないこと
+
+### 複合パス (`core/path/compound.ts` / `usecases/menu/compound-path.ts`)
+
+グループとは別の概念 (Illustrator と同じ): グループ = 別々の形を束ねる / 複合パス = 輪郭を 1 つの形にする (内側が穴になる)。アウトライン化済みパスだけが対象。
+
+- **解除 (Ctrl+Alt+Shift+8)**: 部品 = **外側の輪郭 + その穴** ごとに別 object へ (「ガ」→ カ + 濁点の点、「あ」「B」は穴ごと 1 部品で分かれない)。Illustrator と違い穴を塗りつぶさない。穴の判定は輪郭の向きの絶対値ではなく「包含関係 + nonzero の巻き数」(TrueType / CFF で向きの決まりが逆のため)。1 個目の部品は元の ID、残りは新 ID で元の重なり位置のすぐ手前。グループ / data は元のまま引き継ぐ
+- **作成 (Ctrl+8)**: 選んだパスを一番奥のパスにまとめ (色・変形・ID を引き継ぐ)、残りは削除。輪郭の向きを入れ子の深さでそろえる (内側 = 穴 / 穴の中 = 塗り / 重なり = 合体)。グループは全員が共有していた外側グループだけ残る
+- State の primitive は `replacePathCommands` / `addPathPieces` / `removeObjectsById`。どれも**各点の世界座標を保つ** (bbox 再計算で pathOffset が Δ 動いたら center を変換行列の線形部分·Δ だけ動かす、`setPathCommandsKeepingWorld`)。test の fabric stub は変換を持たないので、回転・拡大での正しさは stub では検証できない
 
 ### 6 モード (`state.getCurrentMode()`)
 
-- `select-group` (黒矢印) — 1 文字クリックで同 groupId 全体に展開 + グリッドスナップ (白矢印と `usecases/tools/grid-snap.ts` を共有、Alt で一時無効)
+- `select-group` (黒矢印) — 1 文字クリックで同じ最外グループ全体に展開 + グリッドスナップ (白矢印と `usecases/tools/grid-snap.ts` を共有、Alt で一時無効)
 - `select-char` (白矢印) — 文字単位選択 + グリッドスナップ (Alt で一時無効) + アウトライン化済 path のアンカー / ハンドル編集。アンカーは Shift+クリック / 何も無い所 (どのオブジェクトの bbox にも入らない所) からのドラッグ (範囲選択) で複数選択し、まとめて移動。スムーズポイント (2 本のハンドルが一直線) のハンドルは反対側が角度だけ連動 (長さは独立、Illustrator 同様、`core/path/smooth-handle.ts`)。Alt+ドラッグで連動を切る
 - `lasso` (投げ縄) — アウトライン化済 path のアンカーを自由曲線で囲って選択する**だけ** (移動は白矢印のドラッグか矢印キー)。Shift で追加。事前に path を選んでいなくてよく、囲んだアンカーを持つ path を自動で active にする。ただし**アンカー選択は 1 path 分だけ** (描き始めに選んでいた path を優先、無ければ囲んだアンカーが最多の path)。複数 path にまたがるアンカー選択は前提外 (要るなら AnchorSelection を path ごとに持つ作り直しになる)
 - `text` — 空き領域クリックで IText 生成 (このモード中は既存 obj の selectable/evented を false に)
@@ -231,7 +249,8 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - **before/after no-op skip**: `JSON.stringify` 同値なら push しない
 - **canonical handle**: 同じ `fabric.Object` には同じ `ObjectHandle` instance (WeakMap)。`SelectGroupTool` の `alreadyExpanded` は identity (`===`) に依存
 - **IText 編集中**: 編集 commit → N×`objectCreated` を 1 個の compound として push。編集中の文字単位 undo は無い
-- **`ObjectId` は pure ULID** (branded string)、type 情報は `data.type` に分離。`monotonicFactory` (同 ms 内に複数発行されるため必須)
+- **ID 形式 = 種類の接頭辞 + ULID**: `ObjectId` = `obj_01JF…`、`GroupId` = `grp_01JF…` (別 brand、取り違えはコンパイルエラー)。人間がひと目で区別するための接頭辞で、区切りの `_` はダブルクリックで全体選択できるため。ULID は `core/ulid.ts` の `monotonicFactory` 1 個を共有 (同 ms 内に複数発行されるため必須)。type (text / path) は ID に入れず `data.type` に分離
+- **ID は等値比較にしか使わない (形式を parse しない)**: 旧形式 (接頭辞無しの ObjectId、`g-<時刻>-<乱数>` の GroupId) も変換せずそのまま有効。新規発行分だけが新形式
 - **`History` データ構造**: 固定長 ring buffer + 論理 cursor、上限 100
 
 ## ユーザー設定 (mojiplay-preferences.json)

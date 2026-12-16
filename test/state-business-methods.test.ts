@@ -414,8 +414,10 @@ describe('State.handleTextEditingExited (縦書き)', () => {
     expect(bar).toMatchObject({ text: 'ー', angle: 90 });
     expect(bar.left).toBeCloseTo(150 + 50);
     expect(bar.top).toBeCloseTo(250 + 50 - 50);
-    // groupId は共通、charIndex は通し
-    expect(new Set(snap.canvas.objects.map((o) => o.data.groupId)).size).toBe(1);
+    // 1 単語 = 1 グループ (共通)、charIndex は通し
+    const groups = snap.canvas.objects.map((o) => JSON.stringify(o.data.groups));
+    expect(new Set(groups).size).toBe(1);
+    expect(snap.canvas.objects[0].data.groups).toHaveLength(1);
     expect(snap.canvas.objects.map((o) => o.data.charIndex)).toEqual([0, 1, 2]);
   });
 

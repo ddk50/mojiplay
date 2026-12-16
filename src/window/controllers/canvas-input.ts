@@ -54,6 +54,9 @@ export class CanvasInputControllerImpl implements CanvasInputController {
    * autoscroll 抑止も兼ねる)。
    */
   readonly onUpperCanvasMouseDown = (e: MouseEvent): void => {
+    // 右ボタンはコンテキストメニュー (ContextMenuController) 専用。ツールに渡さない
+    // (渡すと投げ縄 / 範囲選択が右ドラッグで始まってしまう)。fabric も右クリックは無視する。
+    if (e.button === 2) return;
     const tool = e.button === 1 ? this.handTool : this.tools[this.state.getCurrentMode()];
     const result = tool.onPointerDown(
       buildPointerInput(e, this.canvas, this.upperCanvas),

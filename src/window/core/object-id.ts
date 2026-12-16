@@ -1,7 +1,10 @@
 // ObjectId / ObjectType と ensureObjectId() — minimal infra。
 //
-// ObjectId は pure ULID (branded string)、type は別フィールド (data.type) に置く。
-// 両者を ID 文字列に混在させない。
+// ObjectId は `obj_` + ULID (branded string、例: obj_01JFQ8Z6X3K9M2T4V7W1Y5B8C0)。
+// 接頭辞は「オブジェクトの ID か、グループの ID (`grp_…`、core/group-id.ts) か」の区別で、
+// 変わりうる情報ではない。type (text / path) は別フィールド (data.type) に置き、
+// ID 文字列に混在させない。ID は等値比較にしか使わない (形式を parse しない) ので、
+// 接頭辞の無い旧形式 (pure ULID) の ID もそのまま有効。
 //
 // 詳細は CLAUDE.md「Undo/Redo + 永続化に向けた State / Viewport 分離モデル」の
 // 「ID と type の分離」節を参照。
@@ -10,12 +13,13 @@
 // 書き換えない)。type が変わる操作 (例: outline 化 = Text → Path) は「古い object を
 // destroy + 新しい object を create」として扱い、新規 ID を発行する。
 //
-// monotonic ULID は drag finalize や複製操作で同一 ms に複数発行が起きても random 部
-// を +1 で単調増加させるため必須。ulid パッケージの monotonicFactory に任せる。
+// monotonic ULID (core/ulid.ts) は drag finalize や複製操作で同一 ms に複数発行が起きても
+// random 部を +1 で単調増加させるため必須。
 
-import { monotonicFactory } from 'ulid';
+import { newUlid } from './ulid';
+import type { GroupId } from './group-id';
 
-const newUlid = monotonicFactory();
+export const OBJECT_ID_PREFIX = 'obj_';
 
 export type ObjectId = string & { readonly __brand: 'ObjectId' };
 
@@ -50,7 +54,13 @@ export interface IdentifiableData {
  * すべて optional (経路ごとに必要なフィールドだけ詰める)。
  */
 export interface MojiplayObjectData extends IdentifiableData {
-  /** 同一 IText から生成された文字 fabric.Text を束ねる識別子 (文字モデル参照)。 */
+  /**
+   * 所属グループの入れ子スタック (外側 → 内側)。グループ化 / 解除で書き換わる。
+   * IText 確定時は 1 単語 = 1 グループで生成。規則は core/object-groups.ts。
+   */
+  groups?: GroupId[];
+  /** @deprecated 旧形式 (入れ子無しの単語グループ)。読み込み互換のみ、
+   *  読むときは core/object-groups.ts の groupPathOf を使う。新規に書かない。 */
   groupId?: string;
   /** IText 内の文字インデックス。 */
   charIndex?: number;
@@ -60,9 +70,9 @@ export interface MojiplayObjectData extends IdentifiableData {
   outlined?: boolean;
 }
 
-/** 新しい ObjectId を発行する (monotonic ULID)。object に書き込むのは呼び手の責務。 */
+/** 新しい ObjectId を発行する (`obj_` + monotonic ULID)。object に書き込むのは呼び手の責務。 */
 export function newObjectId(): ObjectId {
-  return newUlid() as ObjectId;
+  return `${OBJECT_ID_PREFIX}${newUlid()}` as ObjectId;
 }
 
 export function ensureObjectId(obj: { data?: IdentifiableData }, type: ObjectType): ObjectId {

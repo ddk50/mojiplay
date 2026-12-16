@@ -42,6 +42,7 @@ import { FileIOInteractorImpl } from '../../usecases/menu/file-io-interactor';
 import { FileSystemDocumentRepository } from '../../repository/file-system-document';
 import {
   makeMenuActions,
+  makeMenuAvailability,
   type MenuActions,
   validateMenuActionWiring,
 } from '../../menu-action-registry';
@@ -73,6 +74,10 @@ import { MenuControllerImpl } from '../../controllers/menu';
 import { ViewControllerImpl } from '../../controllers/view';
 import { ToolbarControllerImpl } from '../../controllers/toolbar';
 import { SidebarControllerImpl } from '../../controllers/sidebar';
+import type { ContextMenuController } from '../../controllers/context-menu-interface';
+import { ContextMenuControllerImpl } from '../../controllers/context-menu';
+import { ContextMenuView } from '../context-menu';
+import { getUpperCanvasEl } from '../fabric-internals';
 
 import type { Screen } from './screen-interface';
 import type { ScreenManager } from './screen-manager';
@@ -209,6 +214,17 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
         catalog,
       });
 
+      const contextMenuEl = document.getElementById('drawing-context-menu');
+      if (!contextMenuEl) throw new Error('#drawing-context-menu not found');
+      const contextMenuController: ContextMenuController = new ContextMenuControllerImpl({
+        state,
+        menuActions,
+        availability: makeMenuAvailability(state),
+        view: new ContextMenuView(contextMenuEl),
+        target: getUpperCanvasEl(canvas),
+        toWorld: (e) => canvas.getPointer(e),
+      });
+
       const controllers = [
         viewController,
         canvasInputController,
@@ -216,6 +232,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
         menuController,
         toolbarController,
         sidebarController,
+        contextMenuController,
       ] as const;
       controllers.forEach((c) => c.attach());
 
