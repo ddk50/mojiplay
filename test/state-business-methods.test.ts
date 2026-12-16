@@ -110,16 +110,21 @@ describe('State.applyPropsToSelection — 複数選択の一括回転', () => {
     return { state, canvas, objs };
   }
 
+  /** 世界座標の位置 (複数選択中の stub object の left/top は選択中心からの相対値なので
+   *  直接読まない。production fabric と同じ)。 */
+  const pos = (state: State, i: number): { left: number; top: number } =>
+    (state.toSnapshot().canvas as { objects: Array<{ left: number; top: number }> }).objects[i];
+
   test('選択 bbox 中心周りの一括回転 (個別スピンではない)', async () => {
     const { state, objs } = await setupTwoTexts();
 
     state.applyPropsToSelection({ angle: 90 });
 
     // pivot = (50, 0)。(0,0)→(50,-50)、(100,0)→(50,50)、角度は両方 90
-    expect(objs[0].left).toBeCloseTo(50);
-    expect(objs[0].top).toBeCloseTo(-50);
-    expect(objs[1].left).toBeCloseTo(50);
-    expect(objs[1].top).toBeCloseTo(50);
+    expect(pos(state, 0).left).toBeCloseTo(50);
+    expect(pos(state, 0).top).toBeCloseTo(-50);
+    expect(pos(state, 1).left).toBeCloseTo(50);
+    expect(pos(state, 1).top).toBeCloseTo(50);
     expect(objs[0].angle).toBe(90);
     expect(objs[1].angle).toBe(90);
 
@@ -143,10 +148,10 @@ describe('State.applyPropsToSelection — 複数選択の一括回転', () => {
     state.applyPropsToSelection({ angle: 90 });
 
     // 90°×2 = 180°: (0,0)→(100,0)、(100,0)→(0,0)
-    expect(objs[0].left).toBeCloseTo(100);
-    expect(objs[0].top).toBeCloseTo(0);
-    expect(objs[1].left).toBeCloseTo(0);
-    expect(objs[1].top).toBeCloseTo(0);
+    expect(pos(state, 0).left).toBeCloseTo(100);
+    expect(pos(state, 0).top).toBeCloseTo(0);
+    expect(pos(state, 1).left).toBeCloseTo(0);
+    expect(pos(state, 1).top).toBeCloseTo(0);
     expect(objs[0].angle).toBe(180);
     expect(state.linearizeHistory()).toHaveLength(2);
   });
@@ -165,12 +170,12 @@ describe('State.applyPropsToSelection — 複数選択の一括回転', () => {
   });
 
   test('angle: 0 の複数選択は幾何を触らず push もしない', async () => {
-    const { state, objs } = await setupTwoTexts();
+    const { state } = await setupTwoTexts();
     const tokenBefore = state.getHistoryToken();
     state.applyPropsToSelection({ angle: 0 });
 
-    expect(objs[0].left).toBe(0);
-    expect(objs[1].left).toBe(100);
+    expect(pos(state, 0).left).toBe(0);
+    expect(pos(state, 1).left).toBe(100);
     expect(state.getHistoryToken()).toBe(tokenBefore);
     expect(state.linearizeHistory()).toHaveLength(0);
   });
