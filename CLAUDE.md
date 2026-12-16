@@ -265,6 +265,7 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
   - くり抜きの型 (複製 = `usecases/menu/duplicate-selection.ts` が見本): 規則は core の pure function (snapshot → snapshot、ID 発行は注入)、State は世界座標 snapshot の取得 / 構築・追加 / 選択の primitive だけ、手順の組み立てと `pushCommand` は usecase。Command の束ね (0 / 1 / compound) は `core/history/compose.ts` の `composeCommands`
 - **History / dirty token / 永続化の所有者は `usecases/document-interactor.ts`** (fabric 不知、CanvasPort 経由)。State の history 系 API は DocumentInteractor への委譲 + log のみ
 - **type が変わる操作は新規 ID 発行**: outline 化 (Text→Path) は `objectDeleted`+`objectCreated` の compound
+- **snapshot は世界座標で撮る**: 複数選択 (ActiveSelection) 中の子の `toObject()` は left/top が選択中心からの相対値。そのまま Command に入れると取り消しで別の位置に戻る。State の primitive (`withWorldCoords` / `releaseMultiSelection`) で選択を外してから撮る
 - **`e.action` の有無で fabric-driven / tool-driven を区別**: `object:modified` の二重 push 防止
 - **path 書き戻しの `path` 配列は `set()` 経由ではなく直接代入**: fabric 内部正規化を回避
 - **before/after no-op skip**: `JSON.stringify` 同値なら push しない
@@ -303,6 +304,7 @@ Jest + ts-jest、`test/` 配下。
 
 - **Pure data** (core/ + Adapter) は fabric / DOM 抜きで unit test
 - **Tool / Interactor / State business method** は **real `class State` + fabric 最小 stub** (`test/fabric-stub.ts`、`installFabricStub()`) で test。fixture 投入は `state.applySnapshot()` 経由、assertion は State の public API のみ (stub の internal field は peek しない)
+  - stub の複数選択 (`ActiveSelection`) は production と同じく**子の left/top を選択中心からの相対値にする** (外れると世界座標に戻る、`canvas.toJSON` は世界座標で書き出す)。複数選択のまま snapshot を撮る不具合はこれで検出できる。位置の assertion は `state.toSnapshot()` 経由で読む
 - **Controller は基本 test しない** (DOM event simulation コスト見合わず)
 - **module-level の `document.getElementById` は src 全体でゼロ** (Step 2 で解消)。テスト側の `jest.mock` による DOM stub は不要
 

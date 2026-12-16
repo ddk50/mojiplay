@@ -498,37 +498,6 @@ export class State implements StateContract {
     this.canvas.requestRenderAll();
   }
 
-  removeActiveObjects(): void {
-    const selected = this.canvas.getActiveObjects();
-    if (!selected.length) return;
-
-    // History: 削除前に各 object の snapshot を捕捉、compound として push。
-    const cmds: Command[] = [];
-    for (const obj of selected) {
-      const id = obj.data?.objectId;
-      if (id) {
-        cmds.push({
-          kind: 'objectDeleted',
-          objectId: id,
-          before: this.captureObjectSnapshot(obj),
-        });
-      }
-    }
-
-    selected.forEach((obj) => this.canvas.remove(obj));
-    this.canvas.discardActiveObject();
-    this.canvas.renderAll();
-
-    if (cmds.length === 1) {
-      this.pushCommand(cmds[0]);
-    } else if (cmds.length > 1) {
-      this.pushCommand({ kind: 'compound', commands: cmds });
-    }
-    if (cmds.length > 0) {
-      logger.debug(`[history] push delete: ${cmds.length} object(s)`);
-    }
-  }
-
   getSelectedSnapshots(): ReadonlyArray<ObjectSnapshot> {
     return this.withWorldCoords((selected) => selected.map((o) => this.captureObjectSnapshot(o)));
   }
