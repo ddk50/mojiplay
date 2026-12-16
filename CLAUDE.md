@@ -160,7 +160,7 @@ preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれた
 | `KeyboardController`    | document keydown                                      | MenuAction, Tool command, Enter で IText commit |
 | `MenuController`        | HTML メニューバー click + `host.onCopyRequest`        | MenuAction                                      |
 | `ToolbarController`     | mode button click                                     | `switchMode` + is-active class 追従             |
-| `SidebarController`     | sidebar の input/button (font / 変形 / snap / action) | `state.applyPropsToSelection` / MenuAction      |
+| `SidebarController`     | sidebar の input/button (font / 変形 / snap / action) | `applyPropsToSelection` (use case) / MenuAction |
 | `ViewController`        | window resize / close guard / docStatus               | canvas resize / title bar / close guard         |
 | `ContextMenuController` | upperCanvas の右クリック (contextmenu)                | MenuAction (項目は `presenter/context-menu.ts`) |
 
@@ -262,10 +262,10 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - **`ObjectSnapshot` = `toObject(['data'])`**: 永続化フォーマットと自動一致 (format 変換不要)
 - **`History` は fabric 不知**: pure data 責務。fabric への反映は `CanvasPort` (`usecases/canvas-port-interface.ts`、不透明 snapshot の canvas 読み書き口) 経由で `presenter/fabric-canvas-port.ts` が担う
 - **`presenter/state.ts` は Presenter ではなく canvas Gateway**: presenter/ 配下だが役割は fabric 接触面 (双方向)。業務判断は触るたびに usecase 側 (pure function / port 経由) へくり抜いていく方針
-  - くり抜きの型 (複製 = `usecases/menu/duplicate-selection.ts` が見本): 規則は core の pure function (snapshot → snapshot、ID 発行は注入)、State は世界座標 snapshot の取得 / 構築・追加 / 選択の primitive だけ、手順の組み立てと `pushCommand` は usecase。Command の束ね (0 / 1 / compound) は `core/history/compose.ts` の `composeCommands`
+  - くり抜き済み: 複製 / 削除 / プロパティ一括適用 (`usecases/apply-props-to-selection.ts`) / オブジェクトグループ / 複合パス。くり抜きの型 (複製 = `usecases/menu/duplicate-selection.ts` が見本): 規則は core の pure function (snapshot → snapshot、ID 発行は注入)、State は世界座標 snapshot の取得 / 構築・追加 / 選択の primitive だけ、手順の組み立てと `pushCommand` は usecase。Command の束ね (0 / 1 / compound) は `core/history/compose.ts` の `composeCommands`
 - **History / dirty token / 永続化の所有者は `usecases/document-interactor.ts`** (fabric 不知、CanvasPort 経由)。State の history 系 API は DocumentInteractor への委譲 + log のみ
 - **type が変わる操作は新規 ID 発行**: outline 化 (Text→Path) は `objectDeleted`+`objectCreated` の compound
-- **snapshot は世界座標で撮る**: 複数選択 (ActiveSelection) 中の子の `toObject()` は left/top が選択中心からの相対値。そのまま Command に入れると取り消しで別の位置に戻る。State の primitive (`withWorldCoords` / `releaseMultiSelection`) で選択を外してから撮る
+- **snapshot は世界座標で撮る**: 複数選択 (ActiveSelection) 中の子の `toObject()` は left/top/angle/scale が選択 (群) からの相対値。State の `captureObjectSnapshot` は fabric が `toJSON` で使う internal (`fabric-internals.ts` の `withObjectInWorldCoords`) で常に世界座標に直して撮る (相対値で撮ると、取り消しで別の位置に戻る / 群ごと動かしても前後が同じで移動が記録されない)。逆に snapshot を書き戻す undo / redo は先に複数選択を外す。object を書き換える primitive も `withWorldCoords` / `releaseMultiSelection` で選択を外してから触る
 - **`e.action` の有無で fabric-driven / tool-driven を区別**: `object:modified` の二重 push 防止
 - **path 書き戻しの `path` 配列は `set()` 経由ではなく直接代入**: fabric 内部正規化を回避
 - **before/after no-op skip**: `JSON.stringify` 同値なら push しない
