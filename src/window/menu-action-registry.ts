@@ -24,6 +24,18 @@ import { deleteSelection } from './usecases/menu/delete-selection';
 import { duplicateSelection } from './usecases/menu/duplicate-selection';
 import { doCopy } from './usecases/menu/copy-selection-as-png';
 import { outlineSelection } from './usecases/menu/outline-selection';
+import {
+  groupSelection,
+  ungroupSelection,
+  canGroupSelection,
+  canUngroupSelection,
+} from './usecases/menu/group-selection';
+import {
+  makeCompoundPath,
+  releaseCompoundPath,
+  canMakeCompoundPath,
+  canReleaseCompoundPath,
+} from './usecases/menu/compound-path';
 import { exportCanvasAsPng } from './usecases/menu/export-canvas-as-png';
 import { clearAllWithConfirm } from './usecases/menu/clear-all';
 
@@ -49,6 +61,10 @@ export function makeMenuActions(deps: MenuActionsDeps) {
     duplicate: () => duplicateSelection(state),
     'select-all': () => selectAll(state),
     outline: () => outlineSelection(state, ui),
+    group: () => groupSelection(state, ui),
+    ungroup: () => ungroupSelection(state, ui),
+    'compound-make': () => makeCompoundPath(state, ui),
+    'compound-release': () => releaseCompoundPath(state, ui),
 
     // ── View ──
     devtools: () => host.toggleDevTools(),
@@ -71,6 +87,21 @@ export type MenuActions = ReturnType<typeof makeMenuActions>;
 
 /** 全 action ID の union 型。KeyBinding / 直接呼び出し / boundary narrowing に使う。 */
 export type MenuActionId = keyof MenuActions;
+
+/**
+ * 今それを実行できるか (= メニュー項目の有効 / 無効表示用)。登録の無い action は常に有効。
+ * 実行側 (makeMenuActions) は不可でもトーストで理由を出すので、ここは表示専用。
+ */
+export type MenuAvailability = Partial<Record<MenuActionId, () => boolean>>;
+
+export function makeMenuAvailability(state: State): MenuAvailability {
+  return {
+    group: () => canGroupSelection(state),
+    ungroup: () => canUngroupSelection(state),
+    'compound-make': () => canMakeCompoundPath(state),
+    'compound-release': () => canReleaseCompoundPath(state),
+  };
+}
 
 /** HTML data-action / IPC など外部から来る string を MenuActionId に narrow する type guard。 */
 export function isMenuActionId(s: string, m: MenuActions): s is MenuActionId {

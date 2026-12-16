@@ -17,11 +17,12 @@
 // から流れる型なので、State と一緒に居るのが自然。tool-interface.ts に置くと
 // 循環参照になる (tool-interface 側が State を import するため)。
 
-import type { Point } from './path/types';
+import type { Point, PathCommand } from './path/types';
 import type { Mat2x3 } from './path/coords';
 import type { Path } from './path/path';
 import type { Command, ObjectSnapshot } from './history/types';
 import type { ObjectId } from './object-id';
+import type { GroupId } from './group-id';
 import type { DocumentSnapshot } from './document/snapshot';
 import type { WritingMode } from './vertical-text';
 
@@ -36,7 +37,12 @@ import type { WritingMode } from './vertical-text';
  * 返すと無限再帰に陥る。
  */
 export interface ObjectHandle {
-  getGroupId(): string | undefined;
+  /** 最外グループ ID (= 黒矢印の選択単位)。グループ無しなら undefined。 */
+  getGroupId(): GroupId | undefined;
+  /** 所属グループの入れ子スタック (外側 → 内側)。core/object-groups.ts 参照。 */
+  getGroupPath(): ReadonlyArray<GroupId>;
+  /** ObjectId (未発行の object なら undefined)。 */
+  getObjectId(): ObjectId | undefined;
 }
 
 /** path snapshot — Tool が drag 中の math 計算に使う read-only な path 状態。 */
@@ -137,6 +143,13 @@ export interface State {
    * 白矢印の範囲選択を「何も無い所からのドラッグ」だけで始めるために使う。
    */
   isObjectAt(x: number, y: number): boolean;
+
+  /**
+   * 右クリック用: world 座標 (x, y) の最前面の選択可能 object が未選択なら、それだけを選ぶ
+   * (Illustrator 同様。選択イベント経由で黒矢印のグループ展開も効く)。選択中の object 上 /
+   * 何も無い所なら選択を変えない。history は変えない (= camera 層)。
+   */
+  selectObjectAtIfUnselected(x: number, y: number): void;
 
   /** 選択を設定。fabric の ActiveSelection 構築は State 側で。 */
   setActiveSelection(handles: ReadonlyArray<ObjectHandle>): void;
@@ -279,6 +292,48 @@ export interface State {
    * 構築できない種別は skip され、戻り値に含まれない。history は変えない (push は呼び手)。
    */
   addObjects(snapshots: ReadonlyArray<ObjectSnapshot>): ReadonlyArray<ObjectSnapshot>;
+
+  /**
+   * object 群の所属グループ (data.groups) を書き換え、各 object の **世界座標** の
+   * before / after snapshot を返す (見つからない id は skip)。選択状態は呼び出し前後で
+   * 変わらない。history は変えない (Command 化と push は呼び手)。
+   */
+  setObjectGroups(
+    changes: ReadonlyArray<{
+      readonly objectId: ObjectId;
+      readonly groups: ReadonlyArray<GroupId>;
+    }>,
+  ): ReadonlyArray<{ objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }>;
+
+  // ── パス object の差し替え (複合パスの分割 / 結合の primitive) ──
+  // いずれも世界座標の snapshot を返し、history は変えない (Command 化と push は呼び手)。
+  // 複数選択は解除されうる (終わったら呼び手が selectObjectsById で選び直す)。
+
+  /**
+   * path object のコマンド列を差し替える。コマンドは object のローカル座標として解釈し、
+   * 各点の世界座標は変わらない (bbox / pathOffset の変化は位置で吸収)。
+   * 見つからない / path でなければ null。
+   */
+  replacePathCommands(
+    objectId: ObjectId,
+    commands: ReadonlyArray<PathCommand>,
+  ): { before: ObjectSnapshot; after: ObjectSnapshot } | null;
+
+  /**
+   * source の path object の写し (色・変形・data を引き継ぎ、objectId だけ差し替え) を作り、
+   * コマンド列を差し替えて source のすぐ手前 (重なり順) に追加する。世界座標は変わらない。
+   * 追加後の snapshot を返す (source が見つからなければ空)。
+   */
+  addPathPieces(
+    sourceId: ObjectId,
+    pieces: ReadonlyArray<{
+      readonly objectId: ObjectId;
+      readonly commands: ReadonlyArray<PathCommand>;
+    }>,
+  ): ReadonlyArray<ObjectSnapshot>;
+
+  /** object 群を削除し、削除前の snapshot を返す (見つからない id は skip)。 */
+  removeObjectsById(ids: ReadonlyArray<ObjectId>): ReadonlyArray<ObjectSnapshot>;
 
   /** objectId で指定した object 群を選択に置き換える。見つからない id は無視。 */
   selectObjectsById(ids: ReadonlyArray<ObjectId>): void;

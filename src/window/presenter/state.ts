@@ -36,11 +36,13 @@ import type {
 } from '../core/state-interface';
 import type { DocumentSnapshot } from '../core/document/snapshot';
 import type { Mat2x3 } from '../core/path/coords';
+import type { PathCommand } from '../core/path/types';
 import { Path } from '../core/path/path';
 import { elevateQuadraticsToCubic, hasQuadratic } from '../core/path/elevate';
 import { fromFabricPath, toFabricPath } from './path-adapter';
 import { logger, fmtObj } from './logger';
-import { generateGroupId } from '../core/group-id';
+import { generateGroupId, type GroupId } from '../core/group-id';
+import { groupPathOf, outermostGroupOf, withGroupPath } from '../core/object-groups';
 import { selectionPivot, rotatePointAround, normalizeAngle } from '../core/rotate-selection';
 import {
   outlineTextToPath,
@@ -199,6 +201,17 @@ export class State implements StateContract {
       const r = o.getBoundingRect(true, true);
       return x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
     });
+  }
+
+  selectObjectAtIfUnselected(x: number, y: number): void {
+    // isObjectAt と同じ bbox 判定。重なり順の手前から探す
+    const hit = [...this.canvas.getObjects()].reverse().find((o) => {
+      if (!o.selectable || !o.evented) return false;
+      const r = o.getBoundingRect(true, true);
+      return x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
+    });
+    if (!hit || this.canvas.getActiveObjects().includes(hit)) return;
+    this.selectFabricObjects([hit]);
   }
 
   setActiveSelection(handles: ReadonlyArray<ObjectHandle>): void {
@@ -513,15 +526,7 @@ export class State implements StateContract {
   }
 
   getSelectedSnapshots(): ReadonlyArray<ObjectSnapshot> {
-    const selected = this.canvas.getActiveObjects();
-    if (selected.length <= 1) return selected.map((o) => this.captureObjectSnapshot(o));
-
-    // ActiveSelection の子は left/top が group 中心相対なので、世界座標で撮るために
-    // 一旦 discard → 撮影 → 同じ object 群を選び直す (呼び手からは選択不変に見える)。
-    this.canvas.discardActiveObject();
-    const snapshots = selected.map((o) => this.captureObjectSnapshot(o));
-    this.selectFabricObjects(selected);
-    return snapshots;
+    return this.withWorldCoords((selected) => selected.map((o) => this.captureObjectSnapshot(o)));
   }
 
   addObjects(snapshots: ReadonlyArray<ObjectSnapshot>): ReadonlyArray<ObjectSnapshot> {
@@ -540,6 +545,78 @@ export class State implements StateContract {
     }
     this.canvas.requestRenderAll();
     return added;
+  }
+
+  setObjectGroups(
+    changes: ReadonlyArray<{
+      readonly objectId: ObjectId;
+      readonly groups: ReadonlyArray<GroupId>;
+    }>,
+  ): ReadonlyArray<{ objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }> {
+    return this.withWorldCoords(() => {
+      const out: { objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }[] = [];
+      for (const { objectId, groups } of changes) {
+        const obj = this.findObjectById(objectId);
+        if (!obj?.data) continue;
+        const before = this.captureObjectSnapshot(obj);
+        obj.data = withGroupPath(obj.data, groups);
+        out.push({ objectId, before, after: this.captureObjectSnapshot(obj) });
+      }
+      return out;
+    });
+  }
+
+  replacePathCommands(
+    objectId: ObjectId,
+    commands: ReadonlyArray<PathCommand>,
+  ): { before: ObjectSnapshot; after: ObjectSnapshot } | null {
+    this.releaseMultiSelection();
+    const obj = this.findObjectById(objectId);
+    if (!obj || obj.type !== 'path') return null;
+    const before = this.captureObjectSnapshot(obj);
+    this.setPathCommandsKeepingWorld(obj as fabric.Path, commands);
+    this.canvas.requestRenderAll();
+    return { before, after: this.captureObjectSnapshot(obj) };
+  }
+
+  addPathPieces(
+    sourceId: ObjectId,
+    pieces: ReadonlyArray<{
+      readonly objectId: ObjectId;
+      readonly commands: ReadonlyArray<PathCommand>;
+    }>,
+  ): ReadonlyArray<ObjectSnapshot> {
+    this.releaseMultiSelection();
+    const source = this.findObjectById(sourceId);
+    if (!source || source.type !== 'path') return [];
+    const src = this.captureObjectSnapshot(source);
+
+    const added: ObjectSnapshot[] = [];
+    for (const piece of pieces) {
+      // 写しは source と同じ位置・変形で作られるので、コマンド差し替えだけで世界座標が保たれる
+      this.port.createFromSnapshot({ ...src, data: { ...src.data, objectId: piece.objectId } });
+      const obj = this.findObjectById(piece.objectId);
+      if (!obj) continue;
+      this.setPathCommandsKeepingWorld(obj as fabric.Path, piece.commands);
+      // 重なり順: source のすぐ手前に、pieces の順で積む
+      this.canvas.moveTo(obj, this.canvas.getObjects().indexOf(source) + 1 + added.length);
+      added.push(this.captureObjectSnapshot(obj));
+    }
+    this.canvas.requestRenderAll();
+    return added;
+  }
+
+  removeObjectsById(ids: ReadonlyArray<ObjectId>): ReadonlyArray<ObjectSnapshot> {
+    this.releaseMultiSelection();
+    const removed: ObjectSnapshot[] = [];
+    for (const id of ids) {
+      const obj = this.findObjectById(id);
+      if (!obj) continue;
+      removed.push(this.captureObjectSnapshot(obj));
+      this.canvas.remove(obj);
+    }
+    this.canvas.requestRenderAll();
+    return removed;
   }
 
   selectObjectsById(ids: ReadonlyArray<ObjectId>): void {
@@ -726,6 +803,46 @@ export class State implements StateContract {
     this.canvas.requestRenderAll();
   }
 
+  /**
+   * 複数選択 (ActiveSelection) を解除する。その子は left/top が群中心相対なので、
+   * 世界座標で snapshot を撮る / 書き換える前に呼ぶ。解除前に選ばれていた object を返す。
+   */
+  private releaseMultiSelection(): fabric.Object[] {
+    const selected = this.canvas.getActiveObjects();
+    if (selected.length > 1) this.canvas.discardActiveObject();
+    return selected;
+  }
+
+  /** 世界座標で fn を実行し、終わったら同じ object 群を選び直す (呼び手からは選択不変)。 */
+  private withWorldCoords<T>(fn: (selected: fabric.Object[]) => T): T {
+    const selected = this.releaseMultiSelection();
+    const result = fn(selected);
+    if (selected.length > 1) this.selectFabricObjects(selected);
+    return result;
+  }
+
+  /**
+   * path のコマンド列を差し替え、各点の世界座標を保つ。fabric の世界座標は
+   * center + RS·(pt - pathOffset) なので、bbox 再計算で pathOffset が Δ 動いたら
+   * center を RS·Δ だけ動かす (RS = 変換行列の線形部分)。複数選択の解除後に呼ぶこと。
+   */
+  private setPathCommandsKeepingWorld(p: fabric.Path, commands: ReadonlyArray<PathCommand>): void {
+    const m = p.calcTransformMatrix();
+    const oldPO = { ...getPathOffset(p) };
+    (p as unknown as { path: PathCommandArray }).path = toFabricPath(commands) as PathCommandArray;
+    recomputePathDimensions(p, { left: p.left, top: p.top });
+    const po = getPathOffset(p);
+    const dx = po.x - oldPO.x;
+    const dy = po.y - oldPO.y;
+    p.setPositionByOrigin(
+      new fabric.Point(m[4] + m[0] * dx + m[2] * dy, m[5] + m[1] * dx + m[3] * dy),
+      'center',
+      'center',
+    );
+    markPathDirty(p);
+    p.setCoords();
+  }
+
   private findObjectById(id: ObjectId): fabric.Object | null {
     return this.canvas.getObjects().find((o) => o.data?.objectId === id) ?? null;
   }
@@ -776,7 +893,9 @@ export class State implements StateContract {
     let h = this.objectHandleCache.get(o);
     if (!h) {
       h = {
-        getGroupId: () => o.data?.groupId,
+        getGroupId: () => outermostGroupOf(o.data),
+        getGroupPath: () => groupPathOf(o.data),
+        getObjectId: () => o.data?.objectId,
         _obj: o,
       };
       this.objectHandleCache.set(o, h);
@@ -850,7 +969,7 @@ export class State implements StateContract {
     const vt = this.canvas.viewportTransform;
     logger.debug(
       `[object:modified] ${fmtObj(o)} left=${o.left} top=${o.top}` +
-        ` data.groupId=${o.data?.groupId ?? '-'}` +
+        ` data.groups=${groupPathOf(o.data).join('/') || '-'}` +
         ` action=${e.action ?? '-'}` +
         ` vt=[${vt?.map((n: number) => n.toFixed(3)).join(',')}]`,
     );
@@ -964,7 +1083,7 @@ export class State implements StateContract {
           evented: newSelectable,
           hasControls: true,
           hasBorders: true,
-          data: { groupId, charIndex, sourceText: text },
+          data: { groups: [groupId], charIndex, sourceText: text },
         });
         const objectId = ensureObjectId(obj, 'text');
 

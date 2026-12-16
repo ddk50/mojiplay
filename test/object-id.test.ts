@@ -1,13 +1,13 @@
 // ObjectId / ObjectType / ensureObjectId のテスト
 
-import { ensureObjectId, type IdentifiableData } from '../src/window/core/object-id';
+import { ensureObjectId, newObjectId, type IdentifiableData } from '../src/window/core/object-id';
+import { generateGroupId } from '../src/window/core/group-id';
 
 describe('ensureObjectId', () => {
-  test('ULID 形式 (26 文字 Crockford base32) の ID を発行する', () => {
+  test('obj_ + ULID (26 文字 Crockford base32) の ID を発行する', () => {
     const obj: { data?: IdentifiableData } = {};
     const id = ensureObjectId(obj, 'text');
-    expect(id).toHaveLength(26);
-    expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(id).toMatch(/^obj_[0-9A-HJKMNP-TV-Z]{26}$/);
   });
 
   test('初回呼び出しで data.objectId と data.type を確定できる', () => {
@@ -48,5 +48,19 @@ describe('ensureObjectId', () => {
     const id1 = ensureObjectId(obj1, 'text');
     const id2 = ensureObjectId(obj2, 'text');
     expect(id1).not.toBe(id2);
+  });
+});
+
+describe('generateGroupId', () => {
+  test('grp_ + ULID の ID を発行し、ObjectId (obj_) と見分けられる', () => {
+    expect(generateGroupId()).toMatch(/^grp_[0-9A-HJKMNP-TV-Z]{26}$/);
+  });
+
+  test('ObjectId と GroupId は同じ単調増加 ULID を共有し、同 ms に続けて発行しても重複しない', () => {
+    const ulids = [newObjectId(), generateGroupId(), newObjectId(), generateGroupId()].map((id) =>
+      id.slice(4),
+    );
+    expect(new Set(ulids).size).toBe(4);
+    expect([...ulids].sort()).toEqual(ulids);
   });
 });

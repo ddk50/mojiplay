@@ -306,6 +306,12 @@ export class FakeFabricCanvas {
     this._objects = this._objects.filter((x) => x !== o);
     if (this._active === o) this._active = null;
   }
+  /** 重なり順の位置を変える (production fabric の canvas.moveTo と同じ: 0 = 最背面)。 */
+  moveTo(o: FabricObjectLike, index: number): void {
+    const rest = this._objects.filter((x) => x !== o);
+    rest.splice(Math.max(0, Math.min(index, rest.length)), 0, o);
+    this._objects = rest;
+  }
   getObjects(): FabricObjectLike[] {
     return this._objects.slice();
   }

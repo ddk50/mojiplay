@@ -54,8 +54,9 @@ describe('duplicateSelection', () => {
     const [, , c1, c2] = all.objects;
     expect(c1.data.objectId).not.toMatch(/^(a|b)$/);
     expect(c1.data.objectId).not.toBe(c2.data.objectId);
-    expect(c1.data.groupId).toBe(c2.data.groupId);
-    expect(c1.data.groupId).not.toBe('g1');
+    expect(c1.data.groups).toHaveLength(1);
+    expect(c1.data.groups).toEqual(c2.data.groups);
+    expect(c1.data.groups).not.toEqual(['g1']);
     expect(c1.left).toBe(10);
     expect(c2.left).toBe(60);
 

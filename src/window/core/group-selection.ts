@@ -34,9 +34,11 @@ export function computeGroupExpansion<T>(
     return { expanded: current, alreadyExpanded: true };
   }
 
+  // グループに属さない object は選ばれていればそのまま残す (落とすと、グループと一緒に
+  // Shift+クリックで足せなくなる)。順序は all (= 重なり順) に揃える。
   const expanded = all.filter((o) => {
     const gid = getGroupId(o);
-    return gid !== undefined && gids.has(gid);
+    return gid === undefined ? current.indexOf(o) >= 0 : gids.has(gid);
   });
 
   // 既に完全展開済みなら setActiveSelection を呼ばないために alreadyExpanded = true。

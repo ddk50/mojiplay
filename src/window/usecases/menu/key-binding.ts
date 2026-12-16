@@ -112,6 +112,39 @@ export const KEY_BINDINGS: ReadonlyArray<KeyBinding> = [
     precondition: requireSelectionAndNotTextField,
   },
 
+  /** Cmd+G: 選択をグループ化 (Illustrator 慣例)。 */
+  {
+    match: { meta: true, shift: false, alt: false, keys: ['g', 'G'] },
+    phase: 'bubble',
+    action: 'group',
+    precondition: requireSelectionAndNotTextField,
+  },
+
+  /** Cmd+Shift+G: グループ解除 (1 段ずつ、Illustrator 慣例)。 */
+  {
+    match: { meta: true, shift: true, alt: false, keys: ['g', 'G'] },
+    phase: 'bubble',
+    action: 'ungroup',
+    precondition: requireSelectionAndNotTextField,
+  },
+
+  /** Cmd+8: 複合パスを作成 (Illustrator 慣例)。 */
+  {
+    match: { meta: true, shift: false, alt: false, keys: ['8'] },
+    phase: 'bubble',
+    action: 'compound-make',
+    precondition: requireSelectionAndNotTextField,
+  },
+
+  /** Cmd+Alt+Shift+8: 複合パスを解除 (Illustrator 慣例)。Shift+8 の e.key は
+   *  キー配列で違う (JIS = '(' / US = '*') ので両方受ける。 */
+  {
+    match: { meta: true, shift: true, alt: true, keys: ['8', '(', '*'] },
+    phase: 'bubble',
+    action: 'compound-release',
+    precondition: requireSelectionAndNotTextField,
+  },
+
   /** Cmd+Shift+O: 選択中テキストをアウトライン化 (Illustrator 慣例)。 */
   { match: { meta: true, shift: true, keys: ['O', 'o'] }, phase: 'bubble', action: 'outline' },
 
