@@ -203,14 +203,14 @@ describe('State.applyPropsToSelection — 複数選択の一括回転', () => {
 describe('State.setMode / getCurrentMode', () => {
   test('setMode で getCurrentMode が更新される', () => {
     const { state } = setupWithText();
-    expect(state.getCurrentMode()).toBe('select-group');
+    expect(state.getCurrentMode()).toBe('select-object-group');
     state.setMode('text');
     expect(state.getCurrentMode()).toBe('text');
     state.setMode('select-char');
     expect(state.getCurrentMode()).toBe('select-char');
   });
 
-  test('select-group mode では全 object が selectable=true', async () => {
+  test('select-object-group mode では全 object が selectable=true', async () => {
     const { state, canvas } = setupWithText();
     await loadFixture(state, [
       {
@@ -221,7 +221,7 @@ describe('State.setMode / getCurrentMode', () => {
         data: { objectId: 'id1', type: 'text' },
       },
     ]);
-    state.setMode('select-group');
+    state.setMode('select-object-group');
     const obj = (canvas.getObjects() as any)[0];
     expect(obj.selectable).toBe(true);
     expect(obj.evented).toBe(true);
@@ -414,7 +414,7 @@ describe('State.handleTextEditingExited (縦書き)', () => {
     expect(bar).toMatchObject({ text: 'ー', angle: 90 });
     expect(bar.left).toBeCloseTo(150 + 50);
     expect(bar.top).toBeCloseTo(250 + 50 - 50);
-    // 1 単語 = 1 グループ (共通)、charIndex は通し
+    // 1 単語 = 1 つのオブジェクトグループ (共通)、charIndex は通し
     const groups = snap.canvas.objects.map((o) => JSON.stringify(o.data.groups));
     expect(new Set(groups).size).toBe(1);
     expect(snap.canvas.objects[0].data.groups).toHaveLength(1);
@@ -464,7 +464,7 @@ describe('State.panBy', () => {
   });
 });
 
-const ALL_MODES: Mode[] = ['select-group', 'select-char', 'text', 'pen-add', 'pen-remove'];
+const ALL_MODES: Mode[] = ['select-object-group', 'select-char', 'text', 'pen-add', 'pen-remove'];
 
 describe('Mode 列挙', () => {
   test('すべての Mode で setMode が動作する (sanity check)', () => {

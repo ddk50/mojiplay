@@ -64,7 +64,7 @@ describe('orderFavoritesFirst', () => {
   const fav = new Set(['C', 'A']);
   const isFav = (f: string) => fav.has(f);
 
-  test('お気に入りを先頭に (各グループ内の順は保つ)', () => {
+  test('お気に入りを先頭に (お気に入り / それ以外のそれぞれの中では元の順を保つ)', () => {
     expect(orderFavoritesFirst(['A', 'B', 'C', 'D'], isFav)).toEqual(['A', 'C', 'B', 'D']);
   });
 

@@ -1,6 +1,6 @@
 // GridSnap (白矢印 / 黒矢印共有のグリッドスナップ) と、両ツールへの配線の test。
 //
-// 黒矢印のスナップは v0.5.0 まで存在しなかった (SelectGroupTool.onObjectMoving が no-op)。
+// 黒矢印のスナップは v0.5.0 まで存在しなかった (SelectObjectGroupTool.onObjectMoving が no-op)。
 // 「黒矢印でもスナップする」こと自体をここで固定する。
 
 import { installFabricStub, FakeFabricCanvas } from './fabric-stub';
@@ -10,7 +10,7 @@ installFabricStub();
 import { State } from '../src/window/presenter/state';
 import { NullFontProvider } from './fakes';
 import { DEFAULT_SNAP_CONFIG, GridSnap } from '../src/window/usecases/tools/grid-snap';
-import { SelectGroupTool } from '../src/window/usecases/tools/select-group-tool';
+import { SelectObjectGroupTool } from '../src/window/usecases/tools/select-object-group-tool';
 import { SelectCharTool } from '../src/window/usecases/tools/select-char-tool';
 
 function targetAt(left: number, top: number) {
@@ -64,16 +64,16 @@ describe('GridSnap.apply', () => {
   });
 });
 
-describe('黒矢印 (SelectGroupTool) のスナップ', () => {
+describe('黒矢印 (SelectObjectGroupTool) のスナップ', () => {
   test('ドラッグ移動 (object:moving) でグリッドに吸着する', () => {
-    const tool = new SelectGroupTool();
+    const tool = new SelectObjectGroupTool();
     const t = targetAt(34, 50);
     tool.onObjectMoving(t, { altKey: false }, state());
     expect(t.pos()).toEqual([32, 48]);
   });
 
   test('Alt 押下中は吸着しない', () => {
-    const tool = new SelectGroupTool();
+    const tool = new SelectObjectGroupTool();
     const t = targetAt(34, 50);
     tool.onObjectMoving(t, { altKey: true }, state());
     expect(t.pos()).toEqual([34, 50]);
@@ -83,7 +83,7 @@ describe('黒矢印 (SelectGroupTool) のスナップ', () => {
 describe('白矢印 / 黒矢印で GridSnap を共有', () => {
   test('1 つの GridSnap への設定変更が両方のツールに効く', () => {
     const shared = new GridSnap();
-    const group = new SelectGroupTool(shared);
+    const group = new SelectObjectGroupTool(shared);
     const char = new SelectCharTool(shared);
     shared.setConfig({ enabled: true, pitch: 20, threshold: 8 });
 

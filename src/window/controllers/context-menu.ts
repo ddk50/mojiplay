@@ -2,7 +2,7 @@
 // dispatch する Input Adapter。
 //
 // 右クリックした所に未選択の object があれば先にそれを選ぶ (Illustrator 同様、
-// 黒矢印ならグループ単位に展開される)。項目の有効 / 無効は MenuAvailability で開く瞬間に判定。
+// 黒矢印なら最外のオブジェクトグループ単位に展開される)。項目の有効 / 無効は MenuAvailability で開く瞬間に判定。
 // IText 編集中は Chromium 標準の右クリック (コピー / 貼り付け等) を妨げない。
 
 import { isMenuActionId } from '../menu-action-registry';

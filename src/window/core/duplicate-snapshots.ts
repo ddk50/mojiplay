@@ -2,8 +2,8 @@
 //
 // 入力は世界座標の ObjectSnapshot 列、出力は「canvas に足せば複製になる」snapshot 列。
 //   - objectId は全て新規発行 (type が変わらないので objectCreated として扱える)
-//   - グループ ID (data.groups の各段) は再マップ: 同じ元 ID は同じ新 ID を共有
-//     (= グループ構造を保つ)。グループ無しなら新しい側も無し。旧 groupId は groups に正規化
+//   - オブジェクトグループの ID (data.groups の各段) は再マップ: 同じ元 ID は同じ新 ID を共有
+//     (= オブジェクトグループの構造を保つ)。属していなければ新しい側も無し。旧 groupId は groups に正規化
 //   - charIndex / sourceText / outlined 等の custom field はそのまま引き継ぐ
 //   - left / top を offset ぶんずらす
 //
@@ -11,12 +11,12 @@
 
 import type { ObjectId, ObjectType } from './object-id';
 import type { ObjectSnapshot } from './history/types';
-import type { GroupId } from './group-id';
-import { groupPathOf, withGroupPath } from './object-groups';
+import type { ObjectGroupId } from './object-group-id';
+import { objectGroupPathOf, withObjectGroupPath } from './object-groups';
 
 export interface DuplicateIdSource {
   newObjectId(): ObjectId;
-  newGroupId(): GroupId;
+  newObjectGroupId(): ObjectGroupId;
 }
 
 export function duplicateSnapshots(
@@ -24,12 +24,12 @@ export function duplicateSnapshots(
   offset: { readonly x: number; readonly y: number },
   ids: DuplicateIdSource,
 ): ObjectSnapshot[] {
-  const groupIdRemap = new Map<GroupId, GroupId>();
-  const remapGroupId = (oldGid: GroupId): GroupId => {
-    let mapped = groupIdRemap.get(oldGid);
+  const objectGroupIdRemap = new Map<ObjectGroupId, ObjectGroupId>();
+  const remapObjectGroupId = (oldGid: ObjectGroupId): ObjectGroupId => {
+    let mapped = objectGroupIdRemap.get(oldGid);
     if (!mapped) {
-      mapped = ids.newGroupId();
-      groupIdRemap.set(oldGid, mapped);
+      mapped = ids.newObjectGroupId();
+      objectGroupIdRemap.set(oldGid, mapped);
     }
     return mapped;
   };
@@ -38,13 +38,13 @@ export function duplicateSnapshots(
     ...src,
     left: ((src.left as number | undefined) ?? 0) + offset.x,
     top: ((src.top as number | undefined) ?? 0) + offset.y,
-    data: withGroupPath(
+    data: withObjectGroupPath(
       {
         ...src.data,
         objectId: ids.newObjectId(),
         type: src.data.type ?? fallbackObjectType(src),
       },
-      groupPathOf(src.data).map(remapGroupId),
+      objectGroupPathOf(src.data).map(remapObjectGroupId),
     ),
   }));
 }

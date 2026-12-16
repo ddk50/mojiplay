@@ -10,7 +10,7 @@ installFabricStub();
 
 import type { PathCommand } from '../src/window/core/path/types';
 import { State } from '../src/window/presenter/state';
-import { SelectGroupTool } from '../src/window/usecases/tools/select-group-tool';
+import { SelectObjectGroupTool } from '../src/window/usecases/tools/select-object-group-tool';
 import { SelectCharTool } from '../src/window/usecases/tools/select-char-tool';
 import { LassoTool } from '../src/window/usecases/tools/lasso-tool';
 import { TextTool } from '../src/window/usecases/tools/text-tool';
@@ -58,7 +58,7 @@ async function setupWithPath(): Promise<State> {
 
 describe('getAnchorOverlay', () => {
   test('アンカーを扱わないツール (黒矢印 / 文字 / 手のひら) は null = 重ね描きしない', () => {
-    expect(new SelectGroupTool().getAnchorOverlay()).toBeNull();
+    expect(new SelectObjectGroupTool().getAnchorOverlay()).toBeNull();
     expect(new TextTool(() => ({}) as never).getAnchorOverlay()).toBeNull();
     expect(new HandTool().getAnchorOverlay()).toBeNull();
   });
@@ -66,7 +66,7 @@ describe('getAnchorOverlay', () => {
   test('アンカー選択を持たないツールは矢印キー (nudge) で何もしない (false)', async () => {
     const state = await setupWithPath();
     for (const tool of [
-      new SelectGroupTool(),
+      new SelectObjectGroupTool(),
       new TextTool(() => ({}) as never),
       new HandTool(),
       new PenAddTool(),

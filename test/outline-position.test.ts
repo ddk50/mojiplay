@@ -14,7 +14,7 @@
 //         画面の左上に大きく飛んでいってしまった。
 //
 //   原因: fabric.js の仕様。複数の図形を ActiveSelection (複数選択) にまとめて
-//         いる間、各図形の .left/.top は「画面上の位置」ではなく「選択グループ
+//         いる間、各図形の .left/.top は「画面上の位置」ではなく「選択範囲
 //         の中心からの相対的な位置」に一時的に書き換わる (_updateObjectsCoords)。
 //         選択解除時 (discardActiveObject) に _restoreObjectsState が走って元の
 //         画面座標に戻る。

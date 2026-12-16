@@ -112,19 +112,19 @@ export const KEY_BINDINGS: ReadonlyArray<KeyBinding> = [
     precondition: requireSelectionAndNotTextField,
   },
 
-  /** Cmd+G: 選択をグループ化 (Illustrator 慣例)。 */
+  /** Cmd+G: 選択をオブジェクトグループにまとめる (Illustrator の「グループ」)。 */
   {
     match: { meta: true, shift: false, alt: false, keys: ['g', 'G'] },
     phase: 'bubble',
-    action: 'group',
+    action: 'object-group-make',
     precondition: requireSelectionAndNotTextField,
   },
 
-  /** Cmd+Shift+G: グループ解除 (1 段ずつ、Illustrator 慣例)。 */
+  /** Cmd+Shift+G: オブジェクトグループを 1 段解除 (Illustrator の「グループ解除」)。 */
   {
     match: { meta: true, shift: true, alt: false, keys: ['g', 'G'] },
     phase: 'bubble',
-    action: 'ungroup',
+    action: 'object-group-release',
     precondition: requireSelectionAndNotTextField,
   },
 

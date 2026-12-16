@@ -1,7 +1,7 @@
 // usecases/menu/compound-path.ts (複合パスを解除 / 作成) の test。real State + fabric stub。
 //
 // stub は変換行列が identity 固定・bbox 再計算が no-op なので、ここで確かめるのは
-// 「どの object がどのコマンド列 / グループ / 履歴になるか」まで。回転・拡大した
+// 「どの object がどのコマンド列 / オブジェクトグループ / 履歴になるか」まで。回転・拡大した
 // パスで世界座標が保たれるかは実機で確認する (fabric の座標計算そのものなので)。
 
 import { installFabricStub, FakeFabricCanvas } from './fabric-stub';
@@ -19,8 +19,8 @@ import { toFabricPath } from '../src/window/presenter/path-adapter';
 import type { PathCommand, Point } from '../src/window/core/path/types';
 import type { UIPort } from '../src/window/usecases/ui-port-interface';
 import { NullFontProvider } from './fakes';
-import { SelectGroupTool } from '../src/window/usecases/tools/select-group-tool';
-import { groupSelection, canGroupSelection } from '../src/window/usecases/menu/group-selection';
+import { SelectObjectGroupTool } from '../src/window/usecases/tools/select-object-group-tool';
+import { makeObjectGroup, canMakeObjectGroup } from '../src/window/usecases/menu/object-group';
 
 function rect(x0: number, y0: number, x1: number, y1: number, cw = true): PathCommand[] {
   const pts: Point[] = [
@@ -80,7 +80,7 @@ const commandsOf = (o: Obj) => o.path;
 const selectedIds = (state: State) => state.getSelectedSnapshots().map((s) => s.data.objectId);
 
 describe('複合パスを解除', () => {
-  test('「ガ」を カ + 濁点の点 2 つに分ける: 位置順に並び、色・グループ・data を引き継ぎ、全部選択', async () => {
+  test('「ガ」を カ + 濁点の点 2 つに分ける: 位置順に並び、色・オブジェクトグループ・data を引き継ぎ、全部選択', async () => {
     const { state, ui } = await setup([
       pathObj('ga', [...KA, ...DOT1, ...DOT2], { groups: ['grp_W'], charIndex: 3 }),
     ]);
@@ -151,7 +151,7 @@ describe('複合パスを作成', () => {
     expect(objs).toHaveLength(1);
     expect(objs[0].data.objectId).toBe('ka');
     expect(objs[0].path).toEqual(toFabricPath([...KA, ...DOT1, ...DOT2]));
-    // 全員が共有していた外側グループだけに残る
+    // 全員が共有していた外側のオブジェクトグループだけに残る
     expect(objs[0].data.groups).toEqual(['grp_W']);
     expect(selectedIds(state)).toEqual(['ka']);
 
@@ -195,10 +195,10 @@ describe('複合パスを作成', () => {
   });
 });
 
-describe('報告された手順の回帰: 分けた濁点をグループ化した後、カと一緒に選んでグループ化できる', () => {
-  test('ガ → 複合パスを解除 → 点点をグループ化 → 黒矢印でカを Shift+クリックで足してグループ化', async () => {
+describe('報告された手順の回帰: 分けた濁点をオブジェクトグループにした後、カと一緒に選んでオブジェクトグループにできる', () => {
+  test('ガ → 複合パスを解除 → 点点をオブジェクトグループに → 黒矢印でカを Shift+クリックで足してオブジェクトグループに', async () => {
     const { state, ui } = await setup([pathObj('ga', [...KA, ...DOT1, ...DOT2])]);
-    const blackArrow = new SelectGroupTool();
+    const blackArrow = new SelectObjectGroupTool();
     const click = (ids: string[]) => {
       state.selectObjectsById(ids as never);
       blackArrow.onSelectionChanged(state);
@@ -209,12 +209,12 @@ describe('報告された手順の回帰: 分けた濁点をグループ化し�
     const [ka, d1, d2] = objects(state).map((o) => o.data.objectId as string);
 
     click([d1, d2]);
-    groupSelection(state, ui);
+    makeObjectGroup(state, ui);
 
     click([d1, d2, ka]); // 点点を選んだまま カ を Shift+クリック
     expect(selectedIds(state).sort()).toEqual([ka, d1, d2].sort());
-    expect(canGroupSelection(state)).toBe(true);
-    groupSelection(state, ui);
+    expect(canMakeObjectGroup(state)).toBe(true);
+    makeObjectGroup(state, ui);
 
     click([ka]); // 以後はどれをクリックしても 3 つ一緒に選ばれる
     expect(selectedIds(state).sort()).toEqual([ka, d1, d2].sort());

@@ -32,9 +32,11 @@
               <button data-action="duplicate">複製<span class="shortcut">Ctrl+D</span></button>
               <button data-action="delete">削除<span class="shortcut">Delete</span></button>
               <div class="menu-separator"></div>
-              <button data-action="group">グループ<span class="shortcut">Ctrl+G</span></button>
-              <button data-action="ungroup">
-                グループ解除<span class="shortcut">Ctrl+Shift+G</span>
+              <button data-action="object-group-make">
+                オブジェクトグループを作成<span class="shortcut">Ctrl+G</span>
+              </button>
+              <button data-action="object-group-release">
+                オブジェクトグループを解除<span class="shortcut">Ctrl+Shift+G</span>
               </button>
               <div class="menu-separator"></div>
               <button data-action="compound-make">
@@ -69,9 +71,11 @@
 
             <!-- 右クリックメニュー。できない項目は disabled で表示 (ContextMenuController)。 -->
             <div id="drawing-context-menu" class="context-menu" hidden>
-              <button data-action="group">グループ<span class="shortcut">Ctrl+G</span></button>
-              <button data-action="ungroup">
-                グループ解除<span class="shortcut">Ctrl+Shift+G</span>
+              <button data-action="object-group-make">
+                オブジェクトグループを作成<span class="shortcut">Ctrl+G</span>
+              </button>
+              <button data-action="object-group-release">
+                オブジェクトグループを解除<span class="shortcut">Ctrl+Shift+G</span>
               </button>
               <div class="menu-separator"></div>
               <button data-action="compound-make">

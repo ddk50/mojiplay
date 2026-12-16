@@ -1,43 +1,43 @@
-// 黒矢印 (SelectGroup) ツールの中核ロジック (純粋関数)。
+// 黒矢印 (SelectObjectGroup) ツールの中核ロジック (純粋関数)。
 //
-// 「現在の選択を、同じ groupId を持つ全オブジェクトに展開する」計算を、
+// 「現在の選択を、同じ最外のオブジェクトグループに属する全オブジェクトに展開する」計算を、
 // fabric.Object に依存しない形で行う。Tool 側は host から ObjectHandle 列を
 // 受け取って本関数に渡し、結果を host.setActiveSelection で反映するだけ。
 //
-// 戻り値の alreadyExpanded は「現在の選択が既に group 全体と一致しているか」。
-// SelectGroupTool は selection:created/updated 内で呼ぶため、再展開時に
+// 戻り値の alreadyExpanded は「現在の選択が既にオブジェクトグループ全体と一致しているか」。
+// SelectObjectGroupTool は selection:created/updated 内で呼ぶため、再展開時に
 // setActiveSelection が再帰発火してループに入るのを防ぐ no-op 判定に使う。
 //
 // CA 上は Entity / pure 計算層。入力 (PointerInput) を受けず、generic な T 配列
 // から派生情報を計算するだけなので core/ に住む。path に依存しないので
 // core/path/ ではなく core/ 直下。
 
-export interface GroupExpansionResult<T> {
+export interface ObjectGroupExpansion<T> {
   readonly expanded: ReadonlyArray<T>;
   readonly alreadyExpanded: boolean;
 }
 
-export function computeGroupExpansion<T>(
+export function expandToOutermostObjectGroups<T>(
   current: ReadonlyArray<T>,
   all: ReadonlyArray<T>,
-  getGroupId: (o: T) => string | undefined,
-): GroupExpansionResult<T> {
+  getOutermostObjectGroupId: (o: T) => string | undefined,
+): ObjectGroupExpansion<T> {
   const gids = new Set<string>();
   for (const o of current) {
-    const gid = getGroupId(o);
+    const gid = getOutermostObjectGroupId(o);
     if (gid !== undefined) gids.add(gid);
   }
 
-  // groupId を持たないオブジェクト (例: 単独のアウトラインパスなど) のみ選択中なら
+  // どのオブジェクトグループにも属さないオブジェクトのみ選択中なら
   // 展開対象が無いので no-op として扱う。
   if (gids.size === 0) {
     return { expanded: current, alreadyExpanded: true };
   }
 
-  // グループに属さない object は選ばれていればそのまま残す (落とすと、グループと一緒に
+  // オブジェクトグループに属さない object は選ばれていればそのまま残す (落とすと、オブジェクトグループと一緒に
   // Shift+クリックで足せなくなる)。順序は all (= 重なり順) に揃える。
   const expanded = all.filter((o) => {
-    const gid = getGroupId(o);
+    const gid = getOutermostObjectGroupId(o);
     return gid === undefined ? current.indexOf(o) >= 0 : gids.has(gid);
   });
 

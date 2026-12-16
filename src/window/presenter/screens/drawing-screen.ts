@@ -27,7 +27,7 @@ import type { Mode } from '../../core/state-interface';
 import { SelectCharTool } from '../../usecases/tools/select-char-tool';
 import { LassoTool } from '../../usecases/tools/lasso-tool';
 import { AnchorSelection } from '../../usecases/tools/anchor-selection';
-import { SelectGroupTool } from '../../usecases/tools/select-group-tool';
+import { SelectObjectGroupTool } from '../../usecases/tools/select-object-group-tool';
 import { TextTool } from '../../usecases/tools/text-tool';
 import { PenAddTool } from '../../usecases/tools/pen-add-tool';
 import { PenRemoveTool } from '../../usecases/tools/pen-remove-tool';
@@ -139,7 +139,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // ── 3. Tool インスタンスと mode button ───────────────────────────
       // グリッドスナップは白矢印 / 黒矢印で共有 (設定はサイドバーから 1 か所に入る)
       const gridSnap = new GridSnap();
-      const selectGroupTool = new SelectGroupTool(gridSnap);
+      const selectObjectGroupTool = new SelectObjectGroupTool(gridSnap);
       // アンカー選択は白矢印 / 投げ縄で共有、ペン +/− は入った時点でクリア (index がずれるため)
       const anchorSelection = new AnchorSelection();
       const selectCharTool = new SelectCharTool(gridSnap, anchorSelection);
@@ -151,7 +151,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       const handTool = new HandTool();
 
       const tools: Record<Mode, Tool> = {
-        'select-group': selectGroupTool,
+        'select-object-group': selectObjectGroupTool,
         'select-char': selectCharTool,
         lasso: lassoTool,
         text: textTool,

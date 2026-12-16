@@ -6,9 +6,9 @@
 //     回転して追従する (長さはそのまま、Illustrator と同じ)。Alt+ドラッグで連動を切る
 //   - アンカーの複数選択: Shift+クリック、または何も無い所からのドラッグで範囲選択
 //     (marquee、Shift で追加)。選択中アンカーのどれかを掴んで動かすと全部まとめて動く
-//   - 何にもヒットしない時はホストの選択 (= パス全体ドラッグ) に道を譲る
+//   - 何にもヒットしない時はホストの選択 (= 複合パス全体のドラッグ) に道を譲る
 //   - ホバー時にアンカー/ハンドル上ならカーソルを切替
-//   - パス全体ドラッグ中はグリッドスナップ (Alt で一時バイパス、GridSnap を黒矢印と共有)
+//   - 複合パス全体のドラッグ中はグリッドスナップ (Alt で一時バイパス、GridSnap を黒矢印と共有)
 //
 // 入力 (PointerInput) は core/tools/tool-interface.ts、State / PathHandle は
 // core/state.ts で抽象化されており、本クラスは fabric / DOM を一切知らない。
@@ -72,7 +72,7 @@ type SelectCharDragState =
     }
   | {
       // 範囲選択 (marquee)。スクリーン座標で矩形を持ち、囲んだアンカーを選択する。
-      // パスは変更しないので history には乗らない (選択は camera 層)。
+      // 複合パスの形は変更しないので history には乗らない (選択は camera 層)。
       readonly kind: 'marquee';
       readonly startScreen: { readonly x: number; readonly y: number };
       current: { x: number; y: number };
@@ -99,7 +99,7 @@ export class SelectCharTool implements Tool {
   /**
    * @param snap 黒矢印と共有するグリッドスナップ (設定はサイドバーから GridSnap に入る)。
    * @param selectedAnchors 投げ縄ツールと共有するアンカー選択 (drag 開始/終了やツール切替で
-   *   消えない、shift クリックで蓄積)。起点パスが切り替わったとき (object 切替 / 選択クリア) は
+   *   消えない、shift クリックで蓄積)。起点の複合パスが切り替わったとき (object 切替 / 選択クリア) は
    *   CanvasInputController が AnchorSelection を直接クリアする。
    */
   constructor(
@@ -236,8 +236,8 @@ export class SelectCharTool implements Tool {
       return 'consumed';
     }
 
-    // パス本体 / 他のオブジェクトの上: shift なら選択保持、通常なら選択クリア。
-    // どちらでも 'pass' を返してパス全体ドラッグ / fabric の選択に道を譲る。
+    // 複合パス本体 / 他のオブジェクトの上: shift なら選択保持、通常なら選択クリア。
+    // どちらでも 'pass' を返して複合パス全体のドラッグ / fabric の選択に道を譲る。
     if (!e.shiftKey && this.selectedAnchors.size > 0) {
       this.selectedAnchors.clear();
       state.requestRerender();
