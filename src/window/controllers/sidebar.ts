@@ -18,6 +18,7 @@ import type { SidebarController, SidebarControllerDeps } from './sidebar-interfa
 import type { SidebarElements } from '../presenter/sidebar-elements-interface';
 import { populateStyleList } from '../presenter/sidebar-font-list';
 import { currentFontStyle } from '../presenter/font-current';
+import { applyPropsToSelection } from '../usecases/apply-props-to-selection';
 
 export class SidebarControllerImpl implements SidebarController {
   private readonly state: State;
@@ -51,7 +52,7 @@ export class SidebarControllerImpl implements SidebarController {
       fontFamily: family,
       ...currentFontStyle(this.els),
     };
-    this.state.applyPropsToSelection(props);
+    applyPropsToSelection(this.state, props);
   };
 
   /** フォントビューワーで family が選ばれた。select に無い family (列挙前など) は無視。 */
@@ -69,30 +70,30 @@ export class SidebarControllerImpl implements SidebarController {
       const pick = closestStyle(this.catalog.stylesOf(family), style.weight, style.italic);
       this.els.font.style.value = styleValue(pick.weight, pick.italic);
     }
-    this.state.applyPropsToSelection({ fontFamily: family, ...currentFontStyle(this.els) });
+    applyPropsToSelection(this.state, { fontFamily: family, ...currentFontStyle(this.els) });
   };
 
   /** font-style select の change (= weight | italic 統合 select)。 */
   readonly onFontStyleChange = (): void => {
-    this.state.applyPropsToSelection(currentFontStyle(this.els));
+    applyPropsToSelection(this.state, currentFontStyle(this.els));
   };
 
   /** font-size input の change。 */
   readonly onFontSizeChange = (): void => {
-    this.state.applyPropsToSelection({
+    applyPropsToSelection(this.state, {
       fontSize: parseInt(this.els.font.size.value, 10) || 72,
     });
   };
 
   /** font-color input の input。 */
   readonly onFontColorChange = (): void => {
-    this.state.applyPropsToSelection({ fill: this.els.font.color.value });
+    applyPropsToSelection(this.state, { fill: this.els.font.color.value });
   };
 
   /** 変形→回転の適用ボタン click。 */
   readonly onApplyRotation = (): void => {
     const angle = parseFloat(this.els.transform.rotation.value) || 0;
-    this.state.applyPropsToSelection({ angle });
+    applyPropsToSelection(this.state, { angle });
   };
 
   // ── ボタン ───────────────────────────────────────────────────────────
