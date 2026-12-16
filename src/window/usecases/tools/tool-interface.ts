@@ -52,7 +52,7 @@ export interface CanvasMouseDownInput {
 // ツール自身が UI に表示するメタ情報。toolbar (下部フローティング) が tools 配列を iterate して
 // 動的にボタンを生成する際に使う。
 //
-// - id:      currentMode キーと同じ識別子 ('select-group' 等)
+// - id:      currentMode キーと同じ識別子 ('select-object-group' 等)
 // - label:   button の title (= ツールチップ) に表示する人間可読ラベル
 // - iconSvg: button.innerHTML に流す SVG (or 任意の HTML) 文字列。renderer の
 //            CSS class (tool-icon 等) を参照
@@ -120,11 +120,11 @@ export interface Tool {
   // ドラッグ中かどうか。dispatcher の hover ロジックは drag 中スキップしたい。
   isDragging(): boolean;
 
-  // fabric の object:moving (= パス全体のドラッグ) ハンドラ。
+  // fabric の object:moving (= オブジェクト全体のドラッグ) ハンドラ。
   // snap 等で target の left/top を書き換えるツールがここを実装する。
   onObjectMoving(target: MovingTarget, e: { altKey: boolean }, state: State): void;
 
-  // fabric の selection:created / selection:updated。SelectGroupTool が実装。
+  // fabric の selection:created / selection:updated。SelectObjectGroupTool が実装。
   onSelectionChanged(state: State): void;
 
   // fabric の mouse:down (fabric の hit-test 後)。TextTool が実装。

@@ -41,8 +41,12 @@ import { Path } from '../core/path/path';
 import { elevateQuadraticsToCubic, hasQuadratic } from '../core/path/elevate';
 import { fromFabricPath, toFabricPath } from './path-adapter';
 import { logger, fmtObj } from './logger';
-import { generateGroupId, type GroupId } from '../core/group-id';
-import { groupPathOf, outermostGroupOf, withGroupPath } from '../core/object-groups';
+import { newObjectGroupId, type ObjectGroupId } from '../core/object-group-id';
+import {
+  objectGroupPathOf,
+  outermostObjectGroupOf,
+  withObjectGroupPath,
+} from '../core/object-groups';
 import { selectionPivot, rotatePointAround, normalizeAngle } from '../core/rotate-selection';
 import {
   outlineTextToPath,
@@ -101,7 +105,7 @@ export class State implements StateContract {
   private readonly fontProvider: FontProvider;
 
   // ObjectHandle canonical 化キャッシュ。
-  // SelectGroupTool は alreadyExpanded 判定で identity (===) を使うため、
+  // SelectObjectGroupTool は alreadyExpanded 判定で identity (===) を使うため、
   // 毎回別 instance を返すと「展開済み」を検出できず無限再帰し、fabric の
   // drag state を破壊する。WeakMap で fabric.Object が GC されると自動で抜けるので
   // メモリリークも無い。
@@ -116,7 +120,7 @@ export class State implements StateContract {
 
   // 現在のツールモード。setMode で更新、commitActiveText の selectable 判定で参照。
   // Controller 側の Tool dispatch / button class 切替は依然 Controller の責務。
-  private currentMode: Mode = 'select-group';
+  private currentMode: Mode = 'select-object-group';
 
   // 縦書きで生成した編集中 Textbox。commit (handleTextEditingExited) で縦組み配置に
   // 分岐するための印。data には載せない (編集中の ephemeral 状態なので)。
@@ -347,7 +351,7 @@ export class State implements StateContract {
     // bbox 中心周りに相対回転」(マウス回転と同じメンタルモデル)。単一選択は従来どおり
     // 絶対セット (下の per-object ループ)。
     if (props.angle !== undefined && active.length > 1) {
-      this.applyPropsWithGroupRotation(active, props);
+      this.applyPropsWithSelectionRotation(active, props);
       return;
     }
 
@@ -378,11 +382,11 @@ export class State implements StateContract {
    * 相対回転する (適用のたびに入力角度ぶん回る)。混在 props (fill 等) は同じ pass 内で
    * per-object に適用し、履歴は 1 個の compound に収める。
    */
-  private applyPropsWithGroupRotation(selected: fabric.Object[], props: SelectionProps): void {
+  private applyPropsWithSelectionRotation(selected: fabric.Object[], props: SelectionProps): void {
     const { angle: theta = 0, ...styleProps } = props;
     const hasStyleProps = Object.keys(styleProps).length > 0;
 
-    // ActiveSelection の子は left/top が group 中心相対なので、世界座標で扱うため
+    // ActiveSelection の子は left/top が選択範囲の中心からの相対値なので、世界座標で扱うため
     // 一旦 discardActiveObject する (duplicateActiveObjects と同じ理由)。
     // snapshot も discard 後に撮ることで undo/redo が世界座標で正しく復元される。
     this.canvas.discardActiveObject();
@@ -417,7 +421,7 @@ export class State implements StateContract {
 
     if (cmds.length === 1) {
       this.pushCommand(cmds[0]);
-      logger.debug('[history] push sidebar group rotation');
+      logger.debug('[history] push sidebar selection rotation');
     } else if (cmds.length > 1) {
       this.pushCommand({ kind: 'compound', commands: cmds });
       logger.debug(`[history] push compound (sidebar rotation) ${cmds.length} changes`);
@@ -426,7 +430,7 @@ export class State implements StateContract {
 
   setMode(mode: Mode): void {
     this.currentMode = mode;
-    const isSelectMode = mode === 'select-group' || mode === 'select-char';
+    const isSelectMode = mode === 'select-object-group' || mode === 'select-char';
     // active path のアンカーを触るモード (object は選べないが、選択中の path は維持する)
     const isAnchorMode = mode === 'pen-add' || mode === 'pen-remove' || mode === 'lasso';
     this.canvas.selection = isSelectMode;
@@ -437,12 +441,12 @@ export class State implements StateContract {
       o.evented = isSelectMode;
       // outlined path のハンドルはモード連動 (applyDerivedSelectionStyle と同じ規則)
       if (o.type === 'path' && o.data?.outlined) {
-        o.hasControls = mode === 'select-group';
+        o.hasControls = mode === 'select-object-group';
       }
     });
 
     this.clearOverlay();
-    // ペン / 投げ縄モードでは選択中パスを維持する (= IText 編集中の commit は別経路)。
+    // ペン / 投げ縄モードでは選択中の複合パスを維持する (= IText 編集中の commit は別経路)。
     if (!isSelectMode && !isAnchorMode) this.canvas.discardActiveObject();
     this.canvas.requestRenderAll();
   }
@@ -550,7 +554,7 @@ export class State implements StateContract {
   setObjectGroups(
     changes: ReadonlyArray<{
       readonly objectId: ObjectId;
-      readonly groups: ReadonlyArray<GroupId>;
+      readonly groups: ReadonlyArray<ObjectGroupId>;
     }>,
   ): ReadonlyArray<{ objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }> {
     return this.withWorldCoords(() => {
@@ -559,7 +563,7 @@ export class State implements StateContract {
         const obj = this.findObjectById(objectId);
         if (!obj?.data) continue;
         const before = this.captureObjectSnapshot(obj);
-        obj.data = withGroupPath(obj.data, groups);
+        obj.data = withObjectGroupPath(obj.data, groups);
         out.push({ objectId, before, after: this.captureObjectSnapshot(obj) });
       }
       return out;
@@ -893,8 +897,8 @@ export class State implements StateContract {
     let h = this.objectHandleCache.get(o);
     if (!h) {
       h = {
-        getGroupId: () => outermostGroupOf(o.data),
-        getGroupPath: () => groupPathOf(o.data),
+        getOutermostObjectGroupId: () => outermostObjectGroupOf(o.data),
+        getObjectGroupPath: () => objectGroupPathOf(o.data),
         getObjectId: () => o.data?.objectId,
         _obj: o,
       };
@@ -928,9 +932,9 @@ export class State implements StateContract {
       obj.set({
         borderColor: State.OUTLINED_BORDER_COLOR,
         hasBorders: true,
-        // ハンドルは select-group (変形) のみ。select-char / pen 系はアンカー編集と
+        // ハンドルは select-object-group (変形) のみ。select-char / pen 系はアンカー編集と
         // コーナーハンドルの当たり判定が競合するため非表示 (setMode でも追従)。
-        hasControls: this.currentMode === 'select-group',
+        hasControls: this.currentMode === 'select-object-group',
         // 反転禁止: アンカー編集の確定処理 (finalizeDrag) と undo 復元が flip 未対応
         lockScalingFlip: true,
       });
@@ -969,7 +973,7 @@ export class State implements StateContract {
     const vt = this.canvas.viewportTransform;
     logger.debug(
       `[object:modified] ${fmtObj(o)} left=${o.left} top=${o.top}` +
-        ` data.groups=${groupPathOf(o.data).join('/') || '-'}` +
+        ` data.groups=${objectGroupPathOf(o.data).join('/') || '-'}` +
         ` action=${e.action ?? '-'}` +
         ` vt=[${vt?.map((n: number) => n.toFixed(3)).join(',')}]`,
     );
@@ -1024,7 +1028,8 @@ export class State implements StateContract {
       return;
     }
 
-    const groupId = generateGroupId();
+    // 1 単語 (= 1 回の入力) を 1 つのオブジェクトグループにする
+    const wordGroupId = newObjectGroupId();
     const fontFamily = it.fontFamily || 'Arial';
     const fontSize = (it.fontSize as number) || 72;
     const fontWeight = (it.fontWeight as number | string) ?? 400;
@@ -1083,7 +1088,7 @@ export class State implements StateContract {
           evented: newSelectable,
           hasControls: true,
           hasBorders: true,
-          data: { groups: [groupId], charIndex, sourceText: text },
+          data: { groups: [wordGroupId], charIndex, sourceText: text },
         });
         const objectId = ensureObjectId(obj, 'text');
 
@@ -1111,7 +1116,7 @@ export class State implements StateContract {
 
     const vt = this.canvas.viewportTransform;
     logger.debug(
-      `[commitIText] created ${charIndex} chars for groupId=${groupId}` +
+      `[commitIText] created ${charIndex} chars for objectGroup=${wordGroupId}` +
         ` startX=${startX} startY=${startY}` +
         ` vt=[${vt?.map((n) => n.toFixed(3)).join(',')}] zoom=${this.canvas.getZoom()}`,
     );

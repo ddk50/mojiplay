@@ -1,12 +1,17 @@
 // 複合パスを解除 / 作成 (Edit メニュー / 右クリック / Ctrl+Alt+Shift+8 / Ctrl+8)。
 //
-// 解除: アウトライン化済みパスを部品 (外側の輪郭 + その穴) ごとの別オブジェクトに分ける。
-//       「ガ」→「カ」の部分 + 濁点の点。「あ」「B」の穴は外側と一緒に残る (塗りつぶれない)。
-//       部品は元のパスと同じグループに属したまま (= グループ解除とは別の操作)。
-// 作成: 選んだパスを 1 本の複合パスにまとめる。入れ子になった輪郭は穴になる。
-//       一番奥 (重なり順) のパスの色・変形・data を引き継ぐ (Illustrator と同じ)。
+// 用語 (CLAUDE.md「用語」): 複合パス = 輪郭をまとめた 1 つのオブジェクト (アウトライン化した
+// 文字 1 つ = 複合パス 1 本、輪郭が 1 本でも)。オブジェクトグループ (複数のオブジェクトの束、
+// object-group.ts) とは別の概念。
 //
-// 役割分担 (グループ化 = group-selection.ts と同型):
+// 解除: 複合パスを部品 (外側の輪郭 + その穴) ごとの別の複合パスに分ける。
+//       「ガ」→「カ」の部分 + 濁点の点。「あ」「B」の穴は外側と一緒に残る (塗りつぶれない)。
+//       部品は元の複合パスと同じオブジェクトグループに属したまま (= オブジェクトグループの
+//       解除とは別の操作)。
+// 作成: 選んだ複合パスを 1 本の複合パスにまとめる。入れ子になった輪郭は穴になる。
+//       一番奥 (重なり順) の複合パスの色・変形・data を引き継ぐ (Illustrator と同じ)。
+//
+// 役割分担 (オブジェクトグループ = object-group.ts と同型):
 //   - core/path/compound.ts … 規則 (部品への分け方 / 輪郭の向きのそろえ方)
 //   - State                 … 世界座標を保ったコマンド差し替え / 部品の追加 / 削除 / 選択
 //   - ここ (use case)       … 座標系の変換、手順の組み立て、history への push、トースト
@@ -18,16 +23,16 @@ import { newObjectId, type ObjectId } from '../../core/object-id';
 import { composeCommands } from '../../core/history/compose';
 import { splitIntoRegions, composeCompound, mapCommandPoints } from '../../core/path/compound';
 import { applyMatrix, invertMatrix } from '../../core/path/coords';
-import { commonGroupPath } from '../../core/object-groups';
+import { commonObjectGroupPath } from '../../core/object-groups';
 
-/** 選択中のアウトライン化済みパス (重なり順: 奥 → 手前) と、選択全体の件数。 */
+/** 選択中の複合パス (重なり順: 奥 → 手前) と、選択全体の件数。 */
 function selectedPaths(state: State): { paths: PathHandle[]; selectedCount: number } {
   const selected = new Set(state.getActiveObjects().map((h) => h.getObjectId()));
   const paths = state.getOutlinedPaths().filter((p) => selected.has(p.getId()));
   return { paths, selectedCount: selected.size };
 }
 
-/** 部品に分けられるパス (部品 2 個以上) と、その部品のコマンド列。 */
+/** 部品に分けられる複合パス (部品 2 個以上) と、その部品のコマンド列。 */
 function splittable(state: State) {
   return selectedPaths(state)
     .paths.map((p) => ({ id: p.getId(), regions: splitIntoRegions(p.snapshot().path.commands) }))
@@ -49,7 +54,7 @@ export function releaseCompoundPath(state: State, ui: UIPort): void {
   const targets = splittable(state);
   if (targets.length === 0) {
     ui.showToast(
-      '分けられるパスが選択されていません (アウトライン化した文字を選んでください)',
+      '解除できる複合パスが選択されていません (アウトライン化した文字を選んでください)',
       true,
     );
     return;
@@ -81,15 +86,15 @@ export function releaseCompoundPath(state: State, ui: UIPort): void {
 
 export function makeCompoundPath(state: State, ui: UIPort): void {
   if (!canMakeCompoundPath(state)) {
-    ui.showToast('アウトライン化したパスだけを 2 つ以上選択してください', true);
+    ui.showToast('複合パス (アウトライン化した文字) だけを 2 つ以上選択してください', true);
     return;
   }
-  const groupPaths = state.getActiveObjects().map((h) => h.getGroupPath());
+  const objectGroupPaths = state.getActiveObjects().map((h) => h.getObjectGroupPath());
   const [target, ...others] = selectedPaths(state).paths;
   const t = target.snapshot();
   const worldToTarget = invertMatrix(t.pathMatrix);
 
-  // 全パスの輪郭を target のローカル座標 (pathOffset 込み) に写して 1 本にする。
+  // 全複合パスの輪郭を target のローカル座標 (pathOffset 込み) に写して 1 本にする。
   // ローカル → 世界は pathMatrix·(pt - pathOffset)。
   const combined = [target, ...others].flatMap((p) => {
     const s = p.snapshot();
@@ -107,9 +112,9 @@ export function makeCompoundPath(state: State, ui: UIPort): void {
   const changed = state.replacePathCommands(targetId, composeCompound(combined));
   if (!changed) return;
   const removed = state.removeObjectsById(others.map((p) => p.getId()));
-  // 全員が共有していた外側グループにだけ残る
+  // 全員が共有していた外側のオブジェクトグループにだけ残る
   const [regrouped] = state.setObjectGroups([
-    { objectId: targetId, groups: commonGroupPath(groupPaths) },
+    { objectId: targetId, groups: commonObjectGroupPath(objectGroupPaths) },
   ]);
 
   state.selectObjectsById([targetId]);

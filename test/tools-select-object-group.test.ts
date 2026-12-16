@@ -1,9 +1,9 @@
-// SelectGroupTool (黒矢印) の単体テスト。
+// SelectObjectGroupTool (黒矢印) の単体テスト。
 //
 // 検証方針: real `class State` (renderer/state.ts) に fabric の minimal stub を渡し、
 // **State の public API のみ** を経由して操作・観測する。canvas (fabric stub) は
 // State の constructor に渡す以外触らない。
-// 中核ロジック (computeGroupExpansion) の独立 test はここに統合済 (Tool 経由でカバー)。
+// 中核ロジック (expandToOutermostObjectGroups) の独立 test はここに統合済 (Tool 経由でカバー)。
 //
 // 何故 FakeState を使わないか:
 //   FakeState で setActiveSelection を「呼ばれた objs を this.active に格納するだけ」
@@ -26,7 +26,7 @@ installFabricStub();
 
 import { State } from '../src/window/presenter/state';
 import { NullFontProvider } from './fakes';
-import { SelectGroupTool } from '../src/window/usecases/tools/select-group-tool';
+import { SelectObjectGroupTool } from '../src/window/usecases/tools/select-object-group-tool';
 import type { DocumentSnapshot } from '../src/window/core/document/snapshot';
 
 /**
@@ -50,11 +50,11 @@ async function seedTexts(state: State, groupIds: ReadonlyArray<string | undefine
 
 function setup() {
   const state = new State(new FakeFabricCanvas() as never, new NullFontProvider());
-  const tool = new SelectGroupTool();
+  const tool = new SelectObjectGroupTool();
   return { state, tool };
 }
 
-describe('SelectGroupTool', () => {
+describe('SelectObjectGroupTool', () => {
   test('1 文字選択を group 全体に展開する', async () => {
     const { state, tool } = setup();
     await seedTexts(state, ['g1', 'g1', 'g1', 'g2']);
@@ -99,8 +99,8 @@ describe('SelectGroupTool', () => {
     expect(state.getActiveObjects()).toEqual([loneH]);
   });
 
-  test('グループ無しの object はグループと一緒に選んでも落ちない (Shift+クリックで足せる)', async () => {
-    // 点点 (g1) を選んだ状態で、どのグループにも属さない「カ」を Shift+クリックで足す
+  test('オブジェクトグループに属さない object はオブジェクトグループと一緒に選んでも落ちない (Shift+クリックで足せる)', async () => {
+    // 点点 (g1) を選んだ状態で、どのオブジェクトグループにも属さない「カ」を Shift+クリックで足す
     const { state, tool } = setup();
     await seedTexts(state, [undefined, 'g1', 'g1', 'g2']);
     const [kaH, d1H, d2H] = state.getAllObjects();
@@ -125,11 +125,11 @@ describe('SelectGroupTool', () => {
   //
   // fabric は setActiveObject 呼び出しで selection:created / selection:updated /
   // selection:cleared を発火する。app.ts は selection 系 event を受けて
-  // tool.onSelectionChanged を呼ぶ wiring になっており、SelectGroupTool 自身が
+  // tool.onSelectionChanged を呼ぶ wiring になっており、SelectObjectGroupTool 自身が
   // setActiveSelection で selection を変える → 再発火 → onSelectionChanged 再呼出、
   // という循環構造が走る。
   //
-  // SelectGroupTool は alreadyExpanded 判定 (ObjectHandle の identity 比較) で再帰を
+  // SelectObjectGroupTool は alreadyExpanded 判定 (ObjectHandle の identity 比較) で再帰を
   // 1 ステップで止めるが、これは State 側が「同じ underlying fabric.Object に対して
   // 同じ ObjectHandle instance を返す canonical 化」(WeakMap キャッシュ) を実装
   // している前提。これが破綻すると無限再帰し、production fabric では stack overflow、
@@ -148,7 +148,7 @@ describe('SelectGroupTool', () => {
   test('selection event 再発火下でも 1 ステップで再帰が止まる', async () => {
     const fabricCanvas = new FakeFabricCanvas();
     const state = new State(fabricCanvas as never, new NullFontProvider());
-    const tool = new SelectGroupTool();
+    const tool = new SelectObjectGroupTool();
 
     await seedTexts(state, ['g1', 'g1', 'g1']);
     const [aH, bH, cH] = state.getAllObjects();

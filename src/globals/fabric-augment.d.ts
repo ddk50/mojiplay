@@ -26,8 +26,8 @@ declare global {
         /** ULID 文字列 (core/object-id.ts の ObjectId と同一の branded string)。 */
         objectId?: string & { readonly __brand: 'ObjectId' };
         type?: 'text' | 'path';
-        groups?: Array<string & { readonly __brand: 'GroupId' }>;
-        /** 旧形式 (読み込み互換のみ)。core/object-groups.ts の groupPathOf で読む。 */
+        groups?: Array<string & { readonly __brand: 'ObjectGroupId' }>;
+        /** 旧形式 (読み込み互換のみ)。core/object-groups.ts の objectGroupPathOf で読む。 */
         groupId?: string;
         charIndex?: number;
         sourceText?: string;

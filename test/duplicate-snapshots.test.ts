@@ -4,14 +4,14 @@ import { duplicateSnapshots } from '../src/window/core/duplicate-snapshots';
 import { composeCommands } from '../src/window/core/history/compose';
 import type { Command, ObjectSnapshot } from '../src/window/core/history/types';
 import type { ObjectId } from '../src/window/core/object-id';
-import type { GroupId } from '../src/window/core/group-id';
+import type { ObjectGroupId } from '../src/window/core/object-group-id';
 
-function seqIds(): { newObjectId: () => ObjectId; newGroupId: () => GroupId } {
+function seqIds(): { newObjectId: () => ObjectId; newObjectGroupId: () => ObjectGroupId } {
   let o = 0;
   let g = 0;
   return {
     newObjectId: () => `new-${++o}` as ObjectId,
-    newGroupId: () => `ng-${++g}` as GroupId,
+    newObjectGroupId: () => `ng-${++g}` as ObjectGroupId,
   };
 }
 
@@ -36,12 +36,12 @@ describe('duplicateSnapshots', () => {
     expect(c.top).toBe(27);
   });
 
-  test('入れ子グループの各段を再マップ: 同じ元 ID は同じ新 ID、別 ID は別', () => {
+  test('入れ子のオブジェクトグループの各段を再マップ: 同じ元 ID は同じ新 ID、別 ID は別', () => {
     const out = duplicateSnapshots(
       [
-        snap('a', { groups: ['g0', 'g1'] as GroupId[] }),
-        snap('b', { groups: ['g0', 'g1'] as GroupId[] }),
-        snap('c', { groups: ['g0', 'g2'] as GroupId[] }),
+        snap('a', { groups: ['g0', 'g1'] as ObjectGroupId[] }),
+        snap('b', { groups: ['g0', 'g1'] as ObjectGroupId[] }),
+        snap('c', { groups: ['g0', 'g2'] as ObjectGroupId[] }),
       ],
       { x: 0, y: 0 },
       seqIds(),
@@ -63,9 +63,9 @@ describe('duplicateSnapshots', () => {
     expect(out[0].data.groupId).toBeUndefined();
   });
 
-  test('グループ無しは無しのまま (新規発行しない)', () => {
+  test('オブジェクトグループに属さなければ無しのまま (新規発行しない)', () => {
     const ids = seqIds();
-    const spy = jest.spyOn(ids, 'newGroupId');
+    const spy = jest.spyOn(ids, 'newObjectGroupId');
     const [c] = duplicateSnapshots([snap('a')], { x: 0, y: 0 }, ids);
     expect(c.data.groups).toBeUndefined();
     expect(spy).not.toHaveBeenCalled();

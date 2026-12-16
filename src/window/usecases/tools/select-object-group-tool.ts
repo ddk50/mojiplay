@@ -1,8 +1,8 @@
-// 黒矢印 (SelectGroup) ツール。
+// 黒矢印 (SelectObjectGroup) ツール。
 //
-// 1 文字をクリック / marquee 範囲選択した時に、同じ最外グループ (data.groups[0]) を
-// 共有する全オブジェクトに選択を自動展開する。これにより「グループ単位」が選択粒度になる
-// (グループの規則は core/object-groups.ts、グループ化 / 解除は usecases/menu/group-selection.ts)。
+// 1 文字をクリック / marquee 範囲選択した時に、同じ最外のオブジェクトグループ (data.groups[0]) に
+// 属する全オブジェクトに選択を自動展開する。これにより「オブジェクトグループ単位」が選択粒度になる
+// (規則は core/object-groups.ts、作成 / 解除は usecases/menu/object-group.ts)。
 //
 // pointer 系イベント (down/move/up) はすべて no-op で、fabric の通常選択動作に
 // 任せる。展開は selection:created / selection:updated 後に host が呼ぶ
@@ -10,10 +10,10 @@
 //
 // ドラッグ移動中はグリッドスナップ (白矢印と同じ GridSnap を共有、Alt で一時バイパス)。
 //
-// 中核ロジックは core/group-selection.ts の computeGroupExpansion (純粋関数)。
+// 中核ロジックは core/object-group-selection.ts の expandToOutermostObjectGroups (純粋関数)。
 // 本クラスは host 越しに ObjectHandle の取得 / 設定を行うだけ。
 
-import { computeGroupExpansion } from '../../core/group-selection';
+import { expandToOutermostObjectGroups } from '../../core/object-group-selection';
 import type {
   Tool,
   ToolDescriptor,
@@ -24,16 +24,16 @@ import type {
   CanvasMouseDownInput,
 } from './tool-interface';
 import type { State, ObjectHandle } from '../../core/state-interface';
-import selectGroupToolIcon from './icons/select-group-tool.svg';
-import selectGroupCursor from './icons/select-group-cursor.svg';
+import selectObjectGroupToolIcon from './icons/select-object-group-tool.svg';
+import selectObjectGroupCursor from './icons/select-object-group-cursor.svg';
 import { GridSnap } from './grid-snap';
 
-export class SelectGroupTool implements Tool {
+export class SelectObjectGroupTool implements Tool {
   readonly descriptor: ToolDescriptor = {
-    id: 'select-group',
-    label: 'グループ選択/移動 (黒矢印)',
-    iconSvg: selectGroupToolIcon,
-    cursor: { kind: 'svg', svg: selectGroupCursor, hotX: 6, hotY: 3 },
+    id: 'select-object-group',
+    label: 'オブジェクトグループ選択/移動 (黒矢印)',
+    iconSvg: selectObjectGroupToolIcon,
+    cursor: { kind: 'svg', svg: selectObjectGroupCursor, hotX: 6, hotY: 3 },
   };
 
   /** @param snap 白矢印と共有するグリッドスナップ。 */
@@ -72,7 +72,9 @@ export class SelectGroupTool implements Tool {
     if (current.length === 0) return;
 
     const all = state.getAllObjects();
-    const r = computeGroupExpansion(current, all, (o: ObjectHandle) => o.getGroupId());
+    const r = expandToOutermostObjectGroups(current, all, (o: ObjectHandle) =>
+      o.getOutermostObjectGroupId(),
+    );
 
     // 既に完全展開済みなら setActiveSelection を呼ばない (selection:updated の
     // 再帰発火を防ぐ)。

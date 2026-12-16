@@ -1,7 +1,7 @@
 // ObjectId / ObjectType と ensureObjectId() — minimal infra。
 //
 // ObjectId は `obj_` + ULID (branded string、例: obj_01JFQ8Z6X3K9M2T4V7W1Y5B8C0)。
-// 接頭辞は「オブジェクトの ID か、グループの ID (`grp_…`、core/group-id.ts) か」の区別で、
+// 接頭辞は「オブジェクトの ID か、オブジェクトグループの ID (`grp_…`、core/object-group-id.ts) か」の区別で、
 // 変わりうる情報ではない。type (text / path) は別フィールド (data.type) に置き、
 // ID 文字列に混在させない。ID は等値比較にしか使わない (形式を parse しない) ので、
 // 接頭辞の無い旧形式 (pure ULID) の ID もそのまま有効。
@@ -17,7 +17,7 @@
 // random 部を +1 で単調増加させるため必須。
 
 import { newUlid } from './ulid';
-import type { GroupId } from './group-id';
+import type { ObjectGroupId } from './object-group-id';
 
 export const OBJECT_ID_PREFIX = 'obj_';
 
@@ -50,17 +50,18 @@ export interface IdentifiableData {
 
 /**
  * mojiplay が fabric.Object.data に載せる user data の shape。
- * 識別子 (IdentifiableData) + 文字グループ / outline タグ等の custom field。
+ * 識別子 (IdentifiableData) + オブジェクトグループ / outline タグ等の custom field。
  * すべて optional (経路ごとに必要なフィールドだけ詰める)。
  */
 export interface MojiplayObjectData extends IdentifiableData {
   /**
-   * 所属グループの入れ子スタック (外側 → 内側)。グループ化 / 解除で書き換わる。
-   * IText 確定時は 1 単語 = 1 グループで生成。規則は core/object-groups.ts。
+   * 所属するオブジェクトグループの入れ子スタック (外側 → 内側)。作成 / 解除で書き換わる。
+   * IText 確定時は 1 単語 = 1 つのオブジェクトグループで生成。規則は core/object-groups.ts。
+   * キー名は保存形式なので groups のまま (ファイル互換)。
    */
-  groups?: GroupId[];
-  /** @deprecated 旧形式 (入れ子無しの単語グループ)。読み込み互換のみ、
-   *  読むときは core/object-groups.ts の groupPathOf を使う。新規に書かない。 */
+  groups?: ObjectGroupId[];
+  /** @deprecated 旧形式 (入れ子無しの、単語のオブジェクトグループ)。読み込み互換のみ、
+   *  読むときは core/object-groups.ts の objectGroupPathOf を使う。新規に書かない。 */
   groupId?: string;
   /** IText 内の文字インデックス。 */
   charIndex?: number;

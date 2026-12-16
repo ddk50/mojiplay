@@ -22,7 +22,7 @@ import type { Mat2x3 } from './path/coords';
 import type { Path } from './path/path';
 import type { Command, ObjectSnapshot } from './history/types';
 import type { ObjectId } from './object-id';
-import type { GroupId } from './group-id';
+import type { ObjectGroupId } from './object-group-id';
 import type { DocumentSnapshot } from './document/snapshot';
 import type { WritingMode } from './vertical-text';
 
@@ -32,15 +32,15 @@ import type { WritingMode } from './vertical-text';
  * 選択操作用の最小 ObjectHandle。
  *
  * 規約: State.getActiveObjects / getAllObjects の実装は、同じ対象オブジェクトに
- * 対しては必ず同じ handle instance を返すこと (canonical 化)。SelectGroupTool は
+ * 対しては必ず同じ handle instance を返すこと (canonical 化)。SelectObjectGroupTool は
  * 「現在の選択 == 展開後の選択」を identity 比較で判定するため、毎回別 instance を
  * 返すと無限再帰に陥る。
  */
 export interface ObjectHandle {
-  /** 最外グループ ID (= 黒矢印の選択単位)。グループ無しなら undefined。 */
-  getGroupId(): GroupId | undefined;
-  /** 所属グループの入れ子スタック (外側 → 内側)。core/object-groups.ts 参照。 */
-  getGroupPath(): ReadonlyArray<GroupId>;
+  /** 最外のオブジェクトグループの ID (= 黒矢印の選択単位)。属していなければ undefined。 */
+  getOutermostObjectGroupId(): ObjectGroupId | undefined;
+  /** 所属するオブジェクトグループの入れ子スタック (外側 → 内側)。core/object-groups.ts 参照。 */
+  getObjectGroupPath(): ReadonlyArray<ObjectGroupId>;
   /** ObjectId (未発行の object なら undefined)。 */
   getObjectId(): ObjectId | undefined;
 }
@@ -82,7 +82,8 @@ export interface TextCreateProps {
 
 /** ツールモード識別子。Controller (KeyboardController / CanvasInputController) と
  *  State (commitIText 時の selectable 判定 + canvas 設定) で共有する。 */
-export type Mode = 'select-group' | 'select-char' | 'lasso' | 'text' | 'pen-add' | 'pen-remove';
+export type Mode =
+  'select-object-group' | 'select-char' | 'lasso' | 'text' | 'pen-add' | 'pen-remove';
 
 /** 選択中オブジェクトに一括適用するプロパティ (サイドバーの property 変更用)。
  *  fabric 不知の型として core/ に置く。実装側 (presenter/state.ts) で fabric props にマップ。 */
@@ -111,10 +112,10 @@ export interface SelectionProps {
 export interface State {
   // ── object / path / text の取り出し / 設定 (主に Tool が使う) ──
 
-  /** 現在編集対象のパス (アウトライン化済 path)。それ以外なら null。 */
+  /** 現在編集対象の複合パス (選択中のアウトライン化済み path オブジェクト)。それ以外なら null。 */
   getActivePath(): PathHandle | null;
 
-  /** canvas 上の全アウトライン化済 path (重なり順: 奥 → 手前)。選択状態は問わない。 */
+  /** canvas 上の全複合パス (アウトライン化済み path オブジェクト、重なり順: 奥 → 手前)。選択状態は問わない。 */
   getOutlinedPaths(): ReadonlyArray<PathHandle>;
 
   /** ビューポート変換行列 (canvas.viewportTransform 相当)。 */
@@ -132,7 +133,7 @@ export interface State {
    */
   setToolCursor(css: string): void;
 
-  /** 現在 active な object 群 (主に SelectGroupTool が使う)。 */
+  /** 現在 active な object 群 (主に SelectObjectGroupTool が使う)。 */
   getActiveObjects(): ReadonlyArray<ObjectHandle>;
 
   /** 全 object 群。 */
@@ -146,7 +147,7 @@ export interface State {
 
   /**
    * 右クリック用: world 座標 (x, y) の最前面の選択可能 object が未選択なら、それだけを選ぶ
-   * (Illustrator 同様。選択イベント経由で黒矢印のグループ展開も効く)。選択中の object 上 /
+   * (Illustrator 同様。選択イベント経由で黒矢印のオブジェクトグループ展開も効く)。選択中の object 上 /
    * 何も無い所なら選択を変えない。history は変えない (= camera 層)。
    */
   selectObjectAtIfUnselected(x: number, y: number): void;
@@ -294,14 +295,14 @@ export interface State {
   addObjects(snapshots: ReadonlyArray<ObjectSnapshot>): ReadonlyArray<ObjectSnapshot>;
 
   /**
-   * object 群の所属グループ (data.groups) を書き換え、各 object の **世界座標** の
+   * object 群の所属オブジェクトグループ (data.groups) を書き換え、各 object の **世界座標** の
    * before / after snapshot を返す (見つからない id は skip)。選択状態は呼び出し前後で
    * 変わらない。history は変えない (Command 化と push は呼び手)。
    */
   setObjectGroups(
     changes: ReadonlyArray<{
       readonly objectId: ObjectId;
-      readonly groups: ReadonlyArray<GroupId>;
+      readonly groups: ReadonlyArray<ObjectGroupId>;
     }>,
   ): ReadonlyArray<{ objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }>;
 

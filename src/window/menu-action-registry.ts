@@ -25,11 +25,11 @@ import { duplicateSelection } from './usecases/menu/duplicate-selection';
 import { doCopy } from './usecases/menu/copy-selection-as-png';
 import { outlineSelection } from './usecases/menu/outline-selection';
 import {
-  groupSelection,
-  ungroupSelection,
-  canGroupSelection,
-  canUngroupSelection,
-} from './usecases/menu/group-selection';
+  makeObjectGroup,
+  releaseObjectGroup,
+  canMakeObjectGroup,
+  canReleaseObjectGroup,
+} from './usecases/menu/object-group';
 import {
   makeCompoundPath,
   releaseCompoundPath,
@@ -61,8 +61,8 @@ export function makeMenuActions(deps: MenuActionsDeps) {
     duplicate: () => duplicateSelection(state),
     'select-all': () => selectAll(state),
     outline: () => outlineSelection(state, ui),
-    group: () => groupSelection(state, ui),
-    ungroup: () => ungroupSelection(state, ui),
+    'object-group-make': () => makeObjectGroup(state, ui),
+    'object-group-release': () => releaseObjectGroup(state, ui),
     'compound-make': () => makeCompoundPath(state, ui),
     'compound-release': () => releaseCompoundPath(state, ui),
 
@@ -96,8 +96,8 @@ export type MenuAvailability = Partial<Record<MenuActionId, () => boolean>>;
 
 export function makeMenuAvailability(state: State): MenuAvailability {
   return {
-    group: () => canGroupSelection(state),
-    ungroup: () => canUngroupSelection(state),
+    'object-group-make': () => canMakeObjectGroup(state),
+    'object-group-release': () => canReleaseObjectGroup(state),
     'compound-make': () => canMakeCompoundPath(state),
     'compound-release': () => canReleaseCompoundPath(state),
   };

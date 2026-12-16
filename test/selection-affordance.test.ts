@@ -134,25 +134,25 @@ describe('outlined path の選択枠スタイル (data.outlined から導出)', 
     await outlineSingleText(state, canvas);
 
     const [p] = getPaths(canvas);
-    expect(p.hasControls).toBe(true); // select-group モード
+    expect(p.hasControls).toBe(true); // select-object-group モード
     expect(p.hasBorders).toBe(true);
     expect(p.borderColor).toBe(OUTLINED_BORDER_COLOR);
     expect(p.lockScalingFlip).toBe(true);
   });
 
-  test('setMode でハンドル表示が追従する (select-char で消え select-group で復活)。text は影響なし', async () => {
+  test('setMode でハンドル表示が追従する (select-char で消え select-object-group で復活)。text は影響なし', async () => {
     const { state, canvas } = setup();
     await loadFixture(state, [textFixture('text1'), outlinedPathFixture('path1')]);
     const [p] = getPaths(canvas);
     const [t] = getTexts(canvas);
 
-    expect(p.hasControls).toBe(true); // 初期 select-group
+    expect(p.hasControls).toBe(true); // 初期 select-object-group
 
     state.setMode('select-char');
     expect(p.hasControls).toBe(false);
     expect(t.hasControls).toBe(true);
 
-    state.setMode('select-group');
+    state.setMode('select-object-group');
     expect(p.hasControls).toBe(true);
     expect(t.hasControls).toBe(true);
   });

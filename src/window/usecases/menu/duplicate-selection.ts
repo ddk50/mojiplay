@@ -16,7 +16,7 @@ import type { Command } from '../../core/history/types';
 import { composeCommands } from '../../core/history/compose';
 import { duplicateSnapshots } from '../../core/duplicate-snapshots';
 import { newObjectId } from '../../core/object-id';
-import { generateGroupId } from '../../core/group-id';
+import { newObjectGroupId } from '../../core/object-group-id';
 
 const SCREEN_PX_OFFSET = 10;
 
@@ -28,7 +28,7 @@ export function duplicateSelection(state: State): void {
   const offset = { x: SCREEN_PX_OFFSET / zoom, y: SCREEN_PX_OFFSET / zoom };
   const clones = duplicateSnapshots(sources, offset, {
     newObjectId,
-    newGroupId: generateGroupId,
+    newObjectGroupId: newObjectGroupId,
   });
 
   const added = state.addObjects(clones);

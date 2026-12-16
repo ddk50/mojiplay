@@ -1,6 +1,6 @@
 // グリッドスナップ: fabric の object:moving (オブジェクトのドラッグ移動) で、
 // left / top を等間隔グリッドに吸着させる。白矢印 (SelectCharTool) と黒矢印
-// (SelectGroupTool) が同じインスタンスを共有する (サイドバーの設定は 1 か所)。
+// (SelectObjectGroupTool) が同じインスタンスを共有する (サイドバーの設定は 1 か所)。
 //
 // 設定 (有効 / ピッチ / 閾値) を保持する stateful な部品なので class。設定の流し込みは
 // SidebarController、適用は各 Tool の onObjectMoving。fabric / DOM 不知 (MovingTarget 経由)。
