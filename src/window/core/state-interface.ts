@@ -25,6 +25,7 @@ import type { ObjectId } from './object-id';
 import type { ObjectGroupId } from './object-group-id';
 import type { DocumentSnapshot } from './document/snapshot';
 import type { WritingMode } from './vertical-text';
+import type { Rect } from './rotate-selection';
 
 // ── object / path / text 抽象 ─────────────────────────────────────────────
 
@@ -95,6 +96,18 @@ export interface SelectionProps {
   readonly fill?: string;
   readonly angle?: number;
 }
+
+/** object 1 個の幾何 (世界座標)。 */
+export interface ObjectGeometry {
+  readonly objectId: ObjectId;
+  /** 軸平行の外接矩形。 */
+  readonly bounds: Rect;
+  readonly center: Point;
+  readonly angle: number;
+}
+
+/** State.setObjectProps で object に当てる変更。center は「当てた後の中心位置」。 */
+export type ObjectPropsChange = SelectionProps & { readonly center?: Point };
 
 // ── State (抽象契約) ───────────────────────────────────────────────────────
 
@@ -213,13 +226,6 @@ export interface State {
   // ── 高レベル副作用 (= 旧 app.ts の business logic を State 内に閉じ込め) ──
 
   /**
-   * 選択中の object 群に property を一括適用 (サイドバーの property 変更用)。
-   * 各 object の before/after snapshot を取って Command 化、no-op (差分ゼロ) の
-   * object は skip、残りを compound として history に push する。
-   */
-  applyPropsToSelection(props: SelectionProps): void;
-
-  /**
    * モード切替の canvas 副作用を吸収する (cursor / selectable / evented /
    * canvas.selection / discardActiveObject)。Controller の Tool dispatch
    * (onActivate / onDeactivate) は呼び元 (Controller) に残す。
@@ -332,6 +338,21 @@ export interface State {
 
   /** object 群を削除し、削除前の snapshot を返す (見つからない id は skip)。 */
   removeObjectsById(ids: ReadonlyArray<ObjectId>): ReadonlyArray<ObjectSnapshot>;
+
+  /**
+   * 選択中 object の幾何 (**世界座標**、選択無しなら空)。一括回転の pivot / 新しい中心の
+   * 計算用。objectId の無い object は含まない。選択状態は呼び出し前後で変わらない。
+   */
+  getSelectedGeometries(): ReadonlyArray<ObjectGeometry>;
+
+  /**
+   * object 群に property を当て、変化した object だけ **世界座標** の before / after を返す
+   * (差分ゼロ / 見つからない id は含まない)。center があれば angle 等を当てた後に
+   * object の中心をそこへ置く。選択状態は呼び出し前後で変わらない。history は変えない。
+   */
+  setObjectProps(
+    changes: ReadonlyArray<{ readonly objectId: ObjectId; readonly props: ObjectPropsChange }>,
+  ): ReadonlyArray<{ objectId: ObjectId; before: ObjectSnapshot; after: ObjectSnapshot }>;
 
   /** objectId で指定した object 群を選択に置き換える。見つからない id は無視。 */
   selectObjectsById(ids: ReadonlyArray<ObjectId>): void;

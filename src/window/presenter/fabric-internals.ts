@@ -203,3 +203,31 @@ export function recomputePathDimensions(
   const proto = fabric.Polyline.prototype as unknown as PolylinePrototypeInternal;
   proto._setPositionDimensions.call(p, opts);
 }
+
+// ── 複数選択中の object の世界座標 ───────────────────────────────────────
+//
+// 複数選択 (ActiveSelection) 中の子は left / top / angle / scale が選択 (群) からの相対値に
+// なり、toObject() もその値を返す。fabric 自身は canvas.toJSON でこの 2 つの internal を使って
+// 世界座標に直して書き出している (canvas.toObject → _toObject)。
+// 履歴の snapshot も世界座標でないと、取り消しで別の位置に戻る / 群ごと動かしても
+// 前後の snapshot が同じになり移動が記録されない。
+
+interface GroupTransformInternal {
+  _realizeGroupTransformOnObject(o: fabric.Object): Record<string, unknown> | null;
+  _unwindGroupTransformOnObject(o: fabric.Object, original: Record<string, unknown> | null): void;
+}
+
+/** obj を世界座標に直した状態で fn を実行する (終わったら元の相対値に戻す)。 */
+export function withObjectInWorldCoords<T>(
+  canvas: fabric.Canvas,
+  obj: fabric.Object,
+  fn: () => T,
+): T {
+  const c = canvas as unknown as GroupTransformInternal;
+  const original = c._realizeGroupTransformOnObject(obj);
+  try {
+    return fn();
+  } finally {
+    c._unwindGroupTransformOnObject(obj, original);
+  }
+}

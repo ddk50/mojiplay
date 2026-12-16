@@ -271,6 +271,15 @@ class FakeActiveSelection {
   getObjects(): FabricObjectLike[] {
     return this._objects.slice();
   }
+  /** 選択 (群) の中心 = 子の相対座標の原点。群ごと動かす (ドラッグ) と変わる。 */
+  _centerPoint(): { x: number; y: number } {
+    return { ...this._center };
+  }
+  /** test 用: 群ごと動かす (fabric で選択をドラッグした時と同じく、子の相対座標は変わらない)。 */
+  _moveBy(dx: number, dy: number): void {
+    this._center.x += dx;
+    this._center.y += dy;
+  }
   /** 選択が外れた時に canvas が呼ぶ: 子の座標を世界座標に戻す。 */
   _restoreObjectsState(): void {
     this._shift(+1);
@@ -360,6 +369,24 @@ export class FakeFabricCanvas {
     if (this._active === null) return [];
     if (this._active instanceof FakeActiveSelection) return this._active.getObjects();
     return [this._active];
+  }
+
+  // production fabric の canvas internal (toJSON が使う): 複数選択中の子を一時的に世界座標にする。
+  _realizeGroupTransformOnObject(o: FabricObjectLike): { left: number; top: number } | null {
+    const sel = this._active;
+    if (!(sel instanceof FakeActiveSelection) || !sel.getObjects().includes(o)) return null;
+    const b = o as unknown as Box;
+    const original = { left: b.left, top: b.top };
+    const c = sel._centerPoint();
+    b.left += c.x;
+    b.top += c.y;
+    return original;
+  }
+  _unwindGroupTransformOnObject(
+    o: FabricObjectLike,
+    original: { left: number; top: number } | null,
+  ): void {
+    if (original) Object.assign(o, original);
   }
 
   /** 複数選択が外れる / 置き換わる時に子を世界座標に戻す (production fabric と同じ)。 */
