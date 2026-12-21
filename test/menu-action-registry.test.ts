@@ -47,6 +47,9 @@ class FakeHost implements HostShell {
   async copyImageToClipboard(_d: string): Promise<void> {
     /* no-op */
   }
+  async listUserFontNames(): Promise<null> {
+    return null;
+  }
   async createFontZip(): Promise<{ ok: false; reason: string }> {
     return { ok: false, reason: 'canceled' };
   }

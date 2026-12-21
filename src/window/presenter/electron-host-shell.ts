@@ -34,6 +34,10 @@ export class ElectronHostShell implements HostShell {
     return { ok: false, reason: r.reason };
   }
 
+  async listUserFontNames(): Promise<ReadonlyArray<string> | null> {
+    return (await window.electronIPC?.listUserFontNames?.()) ?? null;
+  }
+
   async createFontZip(
     defaultName: string,
   ): Promise<{ ok: true; zip: FontZip } | { ok: false; reason: string }> {

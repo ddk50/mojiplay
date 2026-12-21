@@ -56,6 +56,9 @@ export interface ElectronIPC {
   /** atomic 上書き (tmp + rename)。 */
   savePreferences(json: string): Promise<IpcSaveResult>;
 
+  /** 自分で入れたフォント (ユーザー単位) の family 名と PostScript 名。調べられなければ null。 */
+  listUserFontNames(): Promise<string[] | null>;
+
   // ── フォントの zip 書き出し ──
   // begin (保存ダイアログ) → add をファイルの数だけ → finish / abort。同時に 1 つだけ。
   /** 保存先が選ばれなければ reason: 'canceled'。 */

@@ -54,7 +54,7 @@ import { attachSidebarChrome } from '../sidebar-chrome';
 import { querySidebarElements } from '../sidebar-elements';
 import { refreshFontLists } from '../sidebar-font-list';
 import { loadSystemFonts } from '../font-list-loader';
-import { FontCatalog } from '../../core/font-catalog';
+import { FontCatalog, userInstalledFamilies } from '../../core/font-catalog';
 import { FontLanguageIndex } from '../../core/font-language-index';
 import { scanFontLanguages } from '../font-language-scanner';
 import { FontViewer } from '../font-viewer';
@@ -276,9 +276,16 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // 差し替え、失敗時は index.html の既定 (Arial / Regular) がそのまま残る。
       // 列挙できたらフォントビューワー用の対応言語解析をバックグラウンドで開始
       // (初回は全フォントを読むので数十秒。結果は localStorage にキャッシュ)。
-      void loadSystemFonts(catalog).then((fonts) => {
+      void loadSystemFonts(catalog).then(async (fonts) => {
         if (!fonts) return;
         refreshFontLists(els, catalog);
+        // 言語解析の開始通知でビューワーも描き直されるので、その前に入れておく
+        try {
+          const names = await host.listUserFontNames();
+          if (names) catalog.setUserFamilies(userInstalledFamilies(fonts, new Set(names)));
+        } catch (err) {
+          host.log.error('[fonts] listUserFontNames failed', err);
+        }
         void scanFontLanguages(languageIndex, fonts);
       });
 

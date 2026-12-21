@@ -45,6 +45,10 @@ export interface HostShell {
    */
   savePng(dataUrl: string): Promise<{ ok: true; filePath: string } | { ok: false; reason: string }>;
 
+  /** 自分で入れたフォント (ユーザー単位のインストール) の family 名と PostScript 名。
+   *  区別できない環境 / 失敗時は null。 */
+  listUserFontNames(): Promise<ReadonlyArray<string> | null>;
+
   /** 保存先をユーザーに選ばせて、フォントを書き足していく zip を開く。
    *  選ばずに閉じたら reason: 'canceled'。 */
   createFontZip(

@@ -24,6 +24,10 @@ export interface FontViewerElements {
   /** 「お気に入りのみ」トグルチップ (aria-pressed) と、お気に入り件数の表示先。 */
   readonly favoritesOnly: HTMLButtonElement;
   readonly favoritesCount: HTMLElement;
+  /** 「自分で入れたフォント」のグループ (区別できない環境では隠す) とトグルチップ、件数。 */
+  readonly userFontsGroup: HTMLElement;
+  readonly userFonts: HTMLButtonElement;
+  readonly userFontsCount: HTMLElement;
   readonly search: HTMLInputElement;
   readonly chips: HTMLElement;
   readonly clear: HTMLButtonElement;

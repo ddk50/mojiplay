@@ -1,6 +1,6 @@
 // FontViewer: フォントを見比べて選ぶモーダル (#drawing-font-viewer)。Google Fonts 風レイアウト。
 //
-//   左: プレビュー文字 / サイズ / 組み方向 (横書き・縦書き) + フィルタ (お気に入り / 言語 / スタイル) (Google Fonts 風のトグルチップ。言語チップはクリックで
+//   左: プレビュー文字 / サイズ / 組み方向 (横書き・縦書き) + フィルタ (お気に入り / 自分で入れたか / 言語 / スタイル) (Google Fonts 風のトグルチップ。言語チップはクリックで
 //       指定なし → ✓ 対応 → ✕ 除外 と回る。プリセット / お気に入りのみ も同じチップ)
 //   右: 検索 + 適用中フィルタの chip + 件数 + 一覧 (各フォントで実際に描画したプレビュー)
 //
@@ -87,6 +87,8 @@ export class FontViewer {
   private readonly deps: FontViewerDeps;
   private filter: FontFilter = EMPTY_FILTER;
   private favoritesOnly = false;
+  /** 自分で入れたフォント: require = だけ / exclude = 以外 (Windows 標準 + アプリが入れたもの)。 */
+  private userFonts: LanguageConstraint = 'any';
   private styleFilter = new Set<StyleFeatureId>();
   // 開くたび / すべてリセットでサイドバーの組み方向に揃える (開いている間は自由に切替)。
   // 縦書きは CSS writing-mode: vertical-rl で描く (フォント自身の縦書き字形 = vert が効く)。
@@ -128,6 +130,7 @@ export class FontViewer {
     els.languages.addEventListener('click', this.onLanguageClick);
     els.chips.addEventListener('click', this.onChipClick);
     els.favoritesOnly.addEventListener('click', this.onFavoritesOnlyClick);
+    els.userFonts.addEventListener('click', this.onUserFontsClick);
     els.styles.addEventListener('click', this.onStyleClick);
     els.list.addEventListener('click', this.onListClick);
     els.checkAll.addEventListener('click', this.onCheckAll);
@@ -155,6 +158,7 @@ export class FontViewer {
     els.languages.removeEventListener('click', this.onLanguageClick);
     els.chips.removeEventListener('click', this.onChipClick);
     els.favoritesOnly.removeEventListener('click', this.onFavoritesOnlyClick);
+    els.userFonts.removeEventListener('click', this.onUserFontsClick);
     els.styles.removeEventListener('click', this.onStyleClick);
     els.list.removeEventListener('click', this.onListClick);
     els.checkAll.removeEventListener('click', this.onCheckAll);
@@ -219,6 +223,7 @@ export class FontViewer {
     this.filter = EMPTY_FILTER;
     this.previewMode = this.deps.getTextWritingMode();
     this.setFavoritesOnly(false);
+    this.userFonts = 'any';
     this.styleFilter = new Set();
     this.els.search.value = '';
     this.els.previewText.value = '';
@@ -229,6 +234,7 @@ export class FontViewer {
   private readonly onClearFilters = (): void => {
     this.filter = EMPTY_FILTER;
     this.setFavoritesOnly(false);
+    this.userFonts = 'any';
     this.styleFilter = new Set();
     this.els.search.value = '';
     this.renderFilterUi();
@@ -274,6 +280,8 @@ export class FontViewer {
       this.setFavoritesOnly(false);
       this.renderFilterUi();
       this.renderList();
+    } else if (chip.dataset.chip === 'user-fonts') {
+      this.setUserFonts('any');
     } else if (chip.dataset.style) {
       this.toggleStyle(chip.dataset.style as StyleFeatureId);
     } else if (chip.dataset.chip === 'query') {
@@ -291,6 +299,16 @@ export class FontViewer {
     this.renderFilterUi();
     this.renderList();
   };
+
+  private readonly onUserFontsClick = (): void => {
+    this.setUserFonts(nextConstraint(this.userFonts));
+  };
+
+  private setUserFonts(c: LanguageConstraint): void {
+    this.userFonts = c;
+    this.renderFilterUi();
+    this.renderList();
+  }
 
   private readonly onListClick = (e: MouseEvent): void => {
     const target = e.target as HTMLElement;
@@ -502,6 +520,17 @@ export class FontViewer {
 
     setToggleState(this.els.favoritesOnly, this.favoritesOnly ? 'require' : 'any');
 
+    const userFamilies = this.deps.catalog.getUserFamilies();
+    this.els.userFontsGroup.hidden = userFamilies === null;
+    this.els.userFontsCount.textContent = String(userFamilies?.size ?? 0);
+    setToggleState(this.els.userFonts, this.userFonts);
+    this.els.userFonts.title =
+      this.userFonts === 'require'
+        ? '自分で入れたフォントだけ (クリックで除外に)'
+        : this.userFonts === 'exclude'
+          ? 'Windows 標準やアプリが入れたフォントだけ (クリックで解除)'
+          : 'クリックで自分で入れたフォントだけに (「すべてのユーザー」に入れたものは含まれません)';
+
     const styleCounts = this.countByStyle();
     for (const b of this.els.styles.querySelectorAll<HTMLButtonElement>('button[data-style]')) {
       const id = b.dataset.style as StyleFeatureId;
@@ -514,6 +543,14 @@ export class FontViewer {
 
     const chips: HTMLButtonElement[] = [];
     if (this.favoritesOnly) chips.push(makeChip('favorites', '★ お気に入りのみ'));
+    if (this.userFonts !== 'any') {
+      chips.push(
+        makeChip(
+          'user-fonts',
+          `自分で入れたフォント: ${this.userFonts === 'require' ? 'のみ' : '除外'}`,
+        ),
+      );
+    }
     if (this.filter.query.trim()) {
       chips.push(makeChip('query', `検索: "${this.filter.query.trim()}"`));
     }
@@ -581,9 +618,12 @@ export class FontViewer {
   private renderList(): void {
     const { catalog, languageIndex, favorites } = this.deps;
     const families = catalog.families();
+    const userFamilies = catalog.getUserFamilies();
     const matched = orderFavoritesFirst(
       families.filter(
         (f) =>
+          (this.userFonts === 'any' ||
+            (userFamilies?.has(f) ?? false) === (this.userFonts === 'require')) &&
           matchesFontFilter(f, languageIndex.languagesOf(f), this.filter) &&
           matchesStyleFilter(catalog.stylesOf(f), this.styleFilter),
       ),

@@ -39,8 +39,9 @@ top-level は **runtime context (どの process / world で動くか)** で 3 �
 src/
 ├── host/                        # MAIN PROCESS (Node)
 │   ├── main.ts                  # entry: BrowserWindow / app lifecycle / close guard
-│   ├── ipc.ts                   # ipcMain.handle x22 を集約 (IPC 入口)
+│   ├── ipc.ts                   # ipcMain.handle x23 を集約 (IPC 入口)
 │   ├── font-zip.ts              # フォントの zip 書き出し (逐次書き込み + 重複除去 + tmp → rename)
+│   ├── user-fonts.ts            # 自分で入れたフォントの名前一覧 (ユーザー単位のフォントフォルダ)
 │   └── preferences-file.ts      # mojiplay-preferences.json の保存先解決 + atomic 読み書き
 ├── preload.ts                   # RENDERER / isolated world (contextBridge + ipcRenderer.invoke = IPC 出口)
 ├── window/                      # RENDERER / main world (アプリ本体)
@@ -108,7 +109,7 @@ renderer 側コードは `window.electronIPC.X()` を呼ぶだけ。channel 名�
 | ------------------------------------------------ | --------------------- | ------------------------- |
 | **契約** (channel 名 / 引数 / 戻り値の型)        | `src/electron-ipc.ts` | (型のみ)                  |
 | **出口** (renderer → main、`ipcRenderer.invoke`) | `src/preload.ts`      | renderer / isolated world |
-| **入口** (main 側、`ipcMain.handle` x22)         | `src/host/ipc.ts`     | main (Node)               |
+| **入口** (main 側、`ipcMain.handle` x23)         | `src/host/ipc.ts`     | main (Node)               |
 
 preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれたら即コンパイルエラー。`Ipc*` prefix は core/document の domain `SaveResult` と name conflict 回避用。
 
@@ -285,6 +286,10 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - `usecases/favorite-fonts-interactor.ts` が ★ を保持。**読み込み完了前 / 読み込み失敗時は保存しない** (未読・壊れたファイルを上書きして消さない)
 
 フォントビューワー (`presenter/font-viewer.ts`) の対応言語判定は `core/font-language.ts` (グリフ有無 + OS/2 コードページ)、解析結果は localStorage キャッシュ (`presenter/font-language-scanner.ts`、作り直せるデータなので localStorage で可)。
+
+### 自分で入れたフォントの判定
+
+`queryLocalFonts` はファイルの場所を返さないので、`host/user-fonts.ts` が `%LOCALAPPDATA%\Microsoft\Windows\Fonts` (ユーザー単位のインストール先) の各ファイルの name テーブルだけを読み、`core/font-catalog.ts` の `userInstalledFamilies` で突き合わせる。「すべてのユーザー」に入れたフォントは Windows 標準と同じ場所に入るため含まれない。Windows 以外は `null` でチップごと隠す。
 
 ### フォントの zip 書き出し (バックアップ)
 

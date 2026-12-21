@@ -25,6 +25,7 @@ import type {
   IpcFontZipAddResult,
 } from '../electron-ipc';
 import { FontZipWriter } from './font-zip';
+import { listFontNames, userFontDir } from './user-fonts';
 import {
   readPreferencesFile,
   resolvePreferencesPath,
@@ -200,6 +201,23 @@ export function registerIpcHandlers(): void {
     const r = writePreferencesFile(filePath, json);
     if (!r.success) log.error(`[save-preferences] failed (${filePath}): ${r.reason}`);
     return r;
+  });
+
+  // 自分で入れたフォントの名前 (調べ方は user-fonts.ts)
+  ipcMain.handle('list-user-font-names', async (): Promise<string[] | null> => {
+    const dir = userFontDir(process.platform, process.env.LOCALAPPDATA);
+    if (!dir) return null;
+    try {
+      const t = Date.now();
+      const names = await listFontNames(dir, (file, err) =>
+        log.warn(`[user-fonts] skipped ${file}: ${err.message}`),
+      );
+      log.info(`[user-fonts] ${names.length} names (${Date.now() - t}ms)`);
+      return names;
+    } catch (err) {
+      log.error(`[user-fonts] failed: ${(err as Error).message}`);
+      return null;
+    }
   });
 
   // ── フォントの zip 書き出し (中身の書き方は font-zip.ts) ──
