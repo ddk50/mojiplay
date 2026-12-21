@@ -26,6 +26,16 @@ export interface HostShellLog {
   error(msg: string, err?: unknown): void;
 }
 
+/** 書き出し中の zip。add / finish は失敗時 throw。 */
+export interface FontZip {
+  /** 同じ中身のファイルが追加済みなら false。 */
+  add(name: string, bytes: Uint8Array): Promise<boolean>;
+  /** 完成させて保存先パスを返す。 */
+  finish(): Promise<string>;
+  /** 途中のファイルを消して中止。 */
+  abort(): Promise<void>;
+}
+
 export interface HostShell {
   // ── 出力 (= Use Case の output を Frameworks に届ける) ──
 
@@ -34,6 +44,12 @@ export interface HostShell {
    * Web は a[download] で実装する想定。
    */
   savePng(dataUrl: string): Promise<{ ok: true; filePath: string } | { ok: false; reason: string }>;
+
+  /** 保存先をユーザーに選ばせて、フォントを書き足していく zip を開く。
+   *  選ばずに閉じたら reason: 'canceled'。 */
+  createFontZip(
+    defaultName: string,
+  ): Promise<{ ok: true; zip: FontZip } | { ok: false; reason: string }>;
 
   /** PNG dataURL をクリップボードに画像としてコピー (Edit > Copy / Ctrl+C 経由)。 */
   copyImageToClipboard(dataUrl: string): Promise<void>;

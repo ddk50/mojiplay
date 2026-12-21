@@ -29,5 +29,10 @@ export function queryFontViewerElements(root: ParentNode): FontViewerElements {
     clear: req<HTMLButtonElement>(root, 'drawing-fv-clear'),
     count: req(root, 'drawing-fv-count'),
     list: req(root, 'drawing-fv-list'),
+    checkAll: req<HTMLButtonElement>(root, 'drawing-fv-check-all'),
+    exportBar: req(root, 'drawing-fv-export-bar'),
+    exportStatus: req(root, 'drawing-fv-export-status'),
+    uncheckAll: req<HTMLButtonElement>(root, 'drawing-fv-uncheck-all'),
+    exportZip: req<HTMLButtonElement>(root, 'drawing-fv-export-zip'),
   };
 }

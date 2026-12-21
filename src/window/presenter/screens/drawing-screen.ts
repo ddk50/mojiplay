@@ -60,6 +60,8 @@ import { scanFontLanguages } from '../font-language-scanner';
 import { FontViewer } from '../font-viewer';
 import { queryFontViewerElements } from '../font-viewer-elements';
 import { FileSystemPreferencesRepository } from '../../repository/file-system-preferences';
+import { exportFontsAsZip } from '../../usecases/export-fonts-as-zip';
+import { LocalFontFiles } from '../local-font-files';
 import { FavoriteFontsInteractorImpl } from '../../usecases/favorite-fonts-interactor';
 
 import type { CanvasInputController } from '../../controllers/canvas-input-interface';
@@ -244,6 +246,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
       // お気に入り (★)。設定ファイル (exe と同じフォルダ) の読み込みは fire-and-forget
       const favorites = new FavoriteFontsInteractorImpl(new FileSystemPreferencesRepository(), ui);
       void favorites.load();
+      const fontFiles = new LocalFontFiles();
       const fontViewer = new FontViewer({
         els: queryFontViewerElements(root),
         openButton: els.font.openViewer,
@@ -253,6 +256,7 @@ export function createDrawingScreen(_deps: DrawingScreenDeps): Screen {
         getTextWritingMode: () => currentWritingMode(els),
         getCurrentFamily: () => els.font.family.value,
         onPick: (family, style) => sidebarController.selectFontFamily(family, style),
+        exportZip: (families, opts) => exportFontsAsZip(families, { fontFiles, host, ...opts }),
       });
 
       const presenters = [

@@ -31,6 +31,12 @@ const api: ElectronIPC = {
   loadPreferences: () => ipcRenderer.invoke('load-preferences'),
   savePreferences: (json) => ipcRenderer.invoke('save-preferences', json),
 
+  // ── フォントの zip 書き出し ──
+  fontZipBegin: (defaultName) => ipcRenderer.invoke('font-zip-begin', defaultName),
+  fontZipAdd: (name, bytes) => ipcRenderer.invoke('font-zip-add', name, bytes),
+  fontZipFinish: () => ipcRenderer.invoke('font-zip-finish'),
+  fontZipAbort: () => ipcRenderer.invoke('font-zip-abort'),
+
   log: {
     debug: (msg) => ipcRenderer.invoke('log', 'debug', msg),
     info: (msg) => ipcRenderer.invoke('log', 'info', msg),

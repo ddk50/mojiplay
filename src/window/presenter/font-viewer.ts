@@ -12,6 +12,10 @@
 // スタイル (太さ / イタリック) で絞ったときは、プレビューもその書体で描き、選んだときは
 // onPick に書体 (weight / italic) も渡す (サイドバーのスタイルを一番近い書体に合わせる)。
 //
+// 各行のチェックは zip 書き出し (バックアップ) の対象選び。検索 / フィルタを変えても残るので、
+// 絞り込みながら足していける。書き出しは usecases/export-fonts-as-zip.ts、結果はトーストでは
+// なく下端のバーに出す (トーストは modal dialog の裏に隠れるため)。
+//
 // 一覧の行クリックで onPick(family) を呼んで閉じる。onPick の先 (サイドバーの family 反映 +
 // 選択中 object への適用) は Composition Root が SidebarController.selectFontFamily に配線する。
 //
@@ -45,6 +49,7 @@ import type {
   FavoriteFontsChange,
   FavoriteFontsInteractor,
 } from '../usecases/favorite-fonts-interactor-interface';
+import type { ExportFontsDeps, ExportFontsResult } from '../usecases/export-fonts-as-zip';
 import type { FontViewerElements } from './font-viewer-elements-interface';
 
 export interface FontViewerDeps {
@@ -61,6 +66,11 @@ export interface FontViewerDeps {
   getCurrentFamily: () => string;
   /** 一覧で family が選ばれた。style はスタイルで絞っているときの書体 (無ければ undefined)。 */
   onPick: (family: string, style?: { weight: number; italic: boolean }) => void;
+  /** チェックした family を zip に書き出す。 */
+  exportZip: (
+    families: ReadonlySet<string>,
+    opts: Pick<ExportFontsDeps, 'onProgress' | 'isCanceled'>,
+  ) => Promise<ExportFontsResult>;
 }
 
 const DEFAULT_SIZE = 48;
@@ -82,6 +92,11 @@ export class FontViewer {
   // 縦書きは CSS writing-mode: vertical-rl で描く (フォント自身の縦書き字形 = vert が効く)。
   // 一覧は行ではなくカードのグリッドになる (.fv-list.is-vertical)
   private previewMode: WritingMode = 'horizontal';
+  /** zip 書き出しの対象 (family)。 */
+  private readonly checked = new Set<string>();
+  /** 直近の renderList で表示した family (「表示中をすべてチェック」の対象)。 */
+  private visibleFamilies: ReadonlyArray<string> = [];
+  private exporting: { canceled: boolean } | null = null;
   private unsubscribeIndex: (() => void) | null = null;
   private unsubscribeFavorites: (() => void) | null = null;
   private rerenderTimer: ReturnType<typeof setTimeout> | null = null;
@@ -115,6 +130,9 @@ export class FontViewer {
     els.favoritesOnly.addEventListener('click', this.onFavoritesOnlyClick);
     els.styles.addEventListener('click', this.onStyleClick);
     els.list.addEventListener('click', this.onListClick);
+    els.checkAll.addEventListener('click', this.onCheckAll);
+    els.uncheckAll.addEventListener('click', this.onUncheckAll);
+    els.exportZip.addEventListener('click', this.onExportZipClick);
     els.list.addEventListener('keydown', this.onListKeyDown);
     // 背景 (::backdrop) クリックで閉じる: dialog 自身が target のときだけ
     els.dialog.addEventListener('click', this.onDialogClick);
@@ -139,6 +157,10 @@ export class FontViewer {
     els.favoritesOnly.removeEventListener('click', this.onFavoritesOnlyClick);
     els.styles.removeEventListener('click', this.onStyleClick);
     els.list.removeEventListener('click', this.onListClick);
+    els.checkAll.removeEventListener('click', this.onCheckAll);
+    els.uncheckAll.removeEventListener('click', this.onUncheckAll);
+    els.exportZip.removeEventListener('click', this.onExportZipClick);
+    if (this.exporting) this.exporting.canceled = true;
     els.list.removeEventListener('keydown', this.onListKeyDown);
     els.dialog.removeEventListener('click', this.onDialogClick);
     this.unsubscribeIndex?.();
@@ -279,8 +301,61 @@ export class FontViewer {
       this.deps.favorites.toggle(row.dataset.family);
       return;
     }
+    const check = target.closest<HTMLButtonElement>('.fv-check');
+    if (check) {
+      const family = row.dataset.family;
+      if (!this.checked.delete(family)) this.checked.add(family);
+      applyCheck(check, this.checked.has(family));
+      this.renderCheckedCount();
+      return;
+    }
     this.pick(row.dataset.family);
   };
+
+  private readonly onCheckAll = (): void => {
+    for (const f of this.visibleFamilies) this.checked.add(f);
+    this.renderChecks();
+  };
+
+  private readonly onUncheckAll = (): void => {
+    this.checked.clear();
+    this.renderChecks();
+  };
+
+  /** 書き出し中に押したら中止。ビューワーを閉じても書き出しは続く。 */
+  private readonly onExportZipClick = (): void => {
+    if (this.exporting) this.exporting.canceled = true;
+    else void this.runExport();
+  };
+
+  private async runExport(): Promise<void> {
+    const job = { canceled: false };
+    this.exporting = job;
+    this.els.exportZip.textContent = '中止';
+    this.showExportStatus('保存先を選んでください');
+    let result: ExportFontsResult;
+    try {
+      result = await this.deps.exportZip(new Set(this.checked), {
+        isCanceled: () => job.canceled,
+        onProgress: (done, total) =>
+          this.showExportStatus(`zip に書き出し中… ${done} / ${total} 書体`),
+      });
+    } catch (err) {
+      result = { kind: 'error', message: String(err) };
+    }
+    this.exporting = null;
+    this.els.exportZip.textContent = 'zip で保存';
+    if (result.kind === 'canceled') {
+      this.renderCheckedCount();
+    } else if (result.kind === 'error') {
+      this.showExportStatus(`保存できませんでした: ${result.message}`, true);
+    } else {
+      const { fileCount, filePath, failedFamilies: failed } = result;
+      const saved = `${fileCount} ファイルを保存しました: ${filePath}`;
+      if (failed.length === 0) this.showExportStatus(saved);
+      else this.showExportStatus(`${saved} (入れられなかったフォント: ${failed.join('、')})`, true);
+    }
+  }
 
   /** 行に focus して Enter / Space で選択。☆ ボタン上の Enter / Space はボタン自身の click に任せる。 */
   private readonly onListKeyDown = (e: KeyboardEvent): void => {
@@ -468,6 +543,28 @@ export class FontViewer {
     this.els.favoritesCount.textContent = ` ${this.deps.favorites.count()}`;
   }
 
+  /** 一覧のチェック表示を checked に揃える (スクロール位置を保つため作り直さない)。 */
+  private renderChecks(): void {
+    for (const row of this.els.list.querySelectorAll<HTMLElement>('.fv-row')) {
+      const check = row.querySelector<HTMLButtonElement>('.fv-check');
+      if (check && row.dataset.family) applyCheck(check, this.checked.has(row.dataset.family));
+    }
+    this.renderCheckedCount();
+  }
+
+  /** 書き出し中は進捗を上書きしない (対象は開始時点のチェックで固定済み)。 */
+  private renderCheckedCount(): void {
+    if (this.exporting) return;
+    this.showExportStatus(`${this.checked.size} ファミリーをチェック中`);
+    this.els.exportBar.hidden = this.checked.size === 0;
+  }
+
+  private showExportStatus(message: string, isError = false): void {
+    this.els.exportBar.hidden = false;
+    this.els.exportStatus.textContent = message;
+    this.els.exportStatus.classList.toggle('is-error', isError);
+  }
+
   private renderScanStatus(): void {
     const index = this.deps.languageIndex;
     const { done, total } = index.getProgress();
@@ -494,6 +591,8 @@ export class FontViewer {
       this.favoritesOnly,
     );
 
+    this.visibleFamilies = matched;
+
     this.els.count.textContent = `${matched.length} / ${families.length} ファミリー`;
 
     const custom = this.els.previewText.value;
@@ -510,6 +609,7 @@ export class FontViewer {
           size,
           current: family === currentFamily,
           favorite: favorites.isFavorite(family),
+          checked: this.checked.has(family),
           weight: face.weight,
           italic: face.italic,
         }),
@@ -573,6 +673,7 @@ function buildRow(
     size: string;
     current: boolean;
     favorite: boolean;
+    checked: boolean;
     weight: number;
     italic: boolean;
   },
@@ -586,6 +687,13 @@ function buildRow(
 
   const head = document.createElement('div');
   head.className = 'fv-row-head';
+  const check = document.createElement('button');
+  check.type = 'button';
+  check.className = 'fv-check';
+  check.setAttribute('role', 'checkbox');
+  check.setAttribute('aria-label', `${family} を zip に入れる`);
+  check.title = 'zip で保存するフォントに入れる';
+  applyCheck(check, preview.checked);
   const star = document.createElement('button');
   star.type = 'button';
   star.className = 'fv-star';
@@ -608,7 +716,7 @@ function buildRow(
   } else {
     badges.textContent = '言語解析待ち';
   }
-  head.append(star, name, meta, badges);
+  head.append(check, star, name, meta, badges);
 
   const body = document.createElement('div');
   body.className = 'fv-row-preview';
@@ -641,6 +749,11 @@ function setToggleState(b: HTMLButtonElement, c: LanguageConstraint): void {
   b.setAttribute('aria-pressed', String(c !== 'any'));
   const mark = b.querySelector('.ui-chip-mark');
   if (mark) mark.textContent = c === 'require' ? '✓' : c === 'exclude' ? '✕' : '';
+}
+
+function applyCheck(check: HTMLButtonElement, checked: boolean): void {
+  check.textContent = checked ? '✓' : '';
+  check.setAttribute('aria-checked', String(checked));
 }
 
 function applyStar(star: HTMLButtonElement, favorite: boolean): void {

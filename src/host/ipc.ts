@@ -22,7 +22,9 @@ import type {
   IpcOpenResult,
   IpcDiscardChoice,
   IpcPreferencesLoadResult,
+  IpcFontZipAddResult,
 } from '../electron-ipc';
+import { FontZipWriter } from './font-zip';
 import {
   readPreferencesFile,
   resolvePreferencesPath,
@@ -50,6 +52,9 @@ let allowClose = false;
 export function isCloseBlocked(): boolean {
   return !allowClose && isDirty;
 }
+
+// 書き出し中のフォント zip (同時に 1 つだけ)
+let fontZip: FontZipWriter | null = null;
 
 export function registerIpcHandlers(): void {
   // ── 画像 / クリップボード系 ──
@@ -195,6 +200,56 @@ export function registerIpcHandlers(): void {
     const r = writePreferencesFile(filePath, json);
     if (!r.success) log.error(`[save-preferences] failed (${filePath}): ${r.reason}`);
     return r;
+  });
+
+  // ── フォントの zip 書き出し (中身の書き方は font-zip.ts) ──
+
+  ipcMain.handle('font-zip-begin', async (event, defaultName: string): Promise<IpcSaveResult> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const opts = {
+      title: 'フォントを zip で保存',
+      defaultPath: defaultName,
+      filters: [{ name: 'zip', extensions: ['zip'] }],
+    };
+    const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { success: false, reason: 'canceled' };
+    // renderer の再読み込みなどで前の書き出しが残っていたら片付ける
+    await fontZip?.abort();
+    fontZip = new FontZipWriter(r.filePath);
+    return { success: true, filePath: r.filePath };
+  });
+
+  ipcMain.handle(
+    'font-zip-add',
+    async (_event, name: string, bytes: Uint8Array): Promise<IpcFontZipAddResult> => {
+      if (!fontZip) return { ok: false, reason: 'zip の書き出しが始まっていません' };
+      try {
+        return { ok: true, added: await fontZip.add(name, bytes) };
+      } catch (err) {
+        log.error(`[font-zip] add failed (${name}): ${(err as Error).message}`);
+        return { ok: false, reason: (err as Error).message };
+      }
+    },
+  );
+
+  ipcMain.handle('font-zip-finish', async (): Promise<IpcSaveResult> => {
+    const zip = fontZip;
+    fontZip = null;
+    if (!zip) return { success: false, reason: 'zip の書き出しが始まっていません' };
+    try {
+      await zip.finish();
+      log.info(`[font-zip] saved: ${zip.filePath}`);
+      return { success: true, filePath: zip.filePath };
+    } catch (err) {
+      log.error(`[font-zip] finish failed: ${(err as Error).message}`);
+      return { success: false, reason: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle('font-zip-abort', async () => {
+    const zip = fontZip;
+    fontZip = null;
+    await zip?.abort();
   });
 
   // ── Close guard 制御 ──

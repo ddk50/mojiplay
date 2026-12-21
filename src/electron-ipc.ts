@@ -22,6 +22,9 @@ export type IpcPreferencesLoadResult =
   | { ok: true; filePath: string; content: string | null }
   | { ok: false; filePath: string; reason: string };
 
+/** zip に 1 ファイル追加した結果。added: false = 同じ中身が追加済み。 */
+export type IpcFontZipAddResult = { ok: true; added: boolean } | { ok: false; reason: string };
+
 export interface ElectronIPC {
   savePng(base64Data: string): Promise<IpcSaveResult>;
   copyImageToClipboard(dataUrl: string): Promise<void>;
@@ -52,6 +55,14 @@ export interface ElectronIPC {
   loadPreferences(): Promise<IpcPreferencesLoadResult>;
   /** atomic 上書き (tmp + rename)。 */
   savePreferences(json: string): Promise<IpcSaveResult>;
+
+  // ── フォントの zip 書き出し ──
+  // begin (保存ダイアログ) → add をファイルの数だけ → finish / abort。同時に 1 つだけ。
+  /** 保存先が選ばれなければ reason: 'canceled'。 */
+  fontZipBegin(defaultName: string): Promise<IpcSaveResult>;
+  fontZipAdd(name: string, bytes: Uint8Array): Promise<IpcFontZipAddResult>;
+  fontZipFinish(): Promise<IpcSaveResult>;
+  fontZipAbort(): Promise<void>;
 
   log?: {
     debug(msg: string): Promise<void>;

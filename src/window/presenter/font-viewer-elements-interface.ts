@@ -29,4 +29,12 @@ export interface FontViewerElements {
   readonly clear: HTMLButtonElement;
   readonly count: HTMLElement;
   readonly list: HTMLElement;
+  /** 「表示中をすべてチェック」。 */
+  readonly checkAll: HTMLButtonElement;
+  /** 下端の zip 書き出しバー (チェックがある / 結果を表示している間だけ見せる)。 */
+  readonly exportBar: HTMLElement;
+  readonly exportStatus: HTMLElement;
+  readonly uncheckAll: HTMLButtonElement;
+  /** 「zip で保存」。書き出し中は「中止」になる。 */
+  readonly exportZip: HTMLButtonElement;
 }

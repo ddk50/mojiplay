@@ -320,8 +320,22 @@
                 フィルターをクリア
               </button>
             </div>
-            <div id="drawing-fv-count" class="fv-count"></div>
+            <div class="fv-count-row">
+              <div id="drawing-fv-count" class="fv-count"></div>
+              <button id="drawing-fv-check-all" class="fv-link" type="button">
+                表示中をすべてチェック
+              </button>
+            </div>
             <div id="drawing-fv-list" class="fv-list" role="listbox"></div>
+            <div id="drawing-fv-export-bar" class="fv-export-bar" hidden>
+              <span id="drawing-fv-export-status" class="fv-export-status" role="status"></span>
+              <button id="drawing-fv-uncheck-all" class="fv-link" type="button">
+                チェックを外す
+              </button>
+              <button id="drawing-fv-export-zip" class="fv-primary" type="button">
+                zip で保存
+              </button>
+            </div>
           </section>
         </dialog>
       </div>

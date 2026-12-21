@@ -39,7 +39,8 @@ top-level は **runtime context (どの process / world で動くか)** で 3 �
 src/
 ├── host/                        # MAIN PROCESS (Node)
 │   ├── main.ts                  # entry: BrowserWindow / app lifecycle / close guard
-│   ├── ipc.ts                   # ipcMain.handle x18 を集約 (IPC 入口)
+│   ├── ipc.ts                   # ipcMain.handle x22 を集約 (IPC 入口)
+│   ├── font-zip.ts              # フォントの zip 書き出し (逐次書き込み + 重複除去 + tmp → rename)
 │   └── preferences-file.ts      # mojiplay-preferences.json の保存先解決 + atomic 読み書き
 ├── preload.ts                   # RENDERER / isolated world (contextBridge + ipcRenderer.invoke = IPC 出口)
 ├── window/                      # RENDERER / main world (アプリ本体)
@@ -107,7 +108,7 @@ renderer 側コードは `window.electronIPC.X()` を呼ぶだけ。channel 名�
 | ------------------------------------------------ | --------------------- | ------------------------- |
 | **契約** (channel 名 / 引数 / 戻り値の型)        | `src/electron-ipc.ts` | (型のみ)                  |
 | **出口** (renderer → main、`ipcRenderer.invoke`) | `src/preload.ts`      | renderer / isolated world |
-| **入口** (main 側、`ipcMain.handle` x18)         | `src/host/ipc.ts`     | main (Node)               |
+| **入口** (main 側、`ipcMain.handle` x22)         | `src/host/ipc.ts`     | main (Node)               |
 
 preload は `const api: ElectronIPC = {...}` で型強制 → 契約とずれたら即コンパイルエラー。`Ipc*` prefix は core/document の domain `SaveResult` と name conflict 回避用。
 
@@ -284,6 +285,16 @@ undo/redo は `ObjectSnapshot` (= `fabric.Object.toObject(['data'])`) を canvas
 - `usecases/favorite-fonts-interactor.ts` が ★ を保持。**読み込み完了前 / 読み込み失敗時は保存しない** (未読・壊れたファイルを上書きして消さない)
 
 フォントビューワー (`presenter/font-viewer.ts`) の対応言語判定は `core/font-language.ts` (グリフ有無 + OS/2 コードページ)、解析結果は localStorage キャッシュ (`presenter/font-language-scanner.ts`、作り直せるデータなので localStorage で可)。
+
+### フォントの zip 書き出し (バックアップ)
+
+フォントビューワーの各行のチェック → 下端のバーの「zip で保存」。チェックは検索 / フィルタを変えても残る (設定ファイルには保存しない)。
+
+- 経路: `usecases/export-fonts-as-zip.ts` → `FontFiles` port (`presenter/local-font-files.ts`、`queryLocalFonts` の blob) + `HostShell.createFontZip` → IPC `font-zip-begin` / `add` / `finish` / `abort` → `host/font-zip.ts` (yazl)
+- **1 ファイルずつ渡す** (和文は 1 ファイル 10〜20MB。まとめて IPC に載せない)
+- `blob()` は**書体ごとにファイル全体**を返す (ttc / 可変フォントは同じ中身が何度も来る) → 中身のハッシュで 1 本にまとめる
+- 元のファイル名は取れないので `postscriptName` + 先頭 4 バイトから付ける (`core/font-file-name.ts`)
+- **トーストは modal dialog の裏に隠れる**ので、ビューワー内の結果表示は下端のバーに出す
 
 ## 永続化 (.mply)
 
