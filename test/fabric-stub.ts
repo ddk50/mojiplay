@@ -245,17 +245,48 @@ class FakeFabricTextbox extends FakeFabricIText {
 }
 
 // ── ActiveSelection ──────────────────────────────────────────────────────
+//
+// production fabric と同じく、選択中の子の left/top は「選択範囲 (子の bbox の和) の中心からの
+// 相対値」になる (= toObject もその値を返す)。選択が外れると世界座標に戻る。
+// これを再現しないと「複数選択のまま snapshot を撮ると取り消しで別の位置に戻る」類の
+// 不具合を test で検出できない。
 class FakeActiveSelection {
   readonly type = 'activeSelection';
   data?: { [k: string]: unknown };
   private readonly _objects: FabricObjectLike[];
+  private readonly _center: { x: number; y: number };
   constructor(objs: ReadonlyArray<FabricObjectLike>, _opts: { canvas: FakeFabricCanvas }) {
     this._objects = objs.slice();
+    const boxes = this._objects.map((o) => o as unknown as Box);
+    const x0 = Math.min(...boxes.map((b) => b.left));
+    const y0 = Math.min(...boxes.map((b) => b.top));
+    const x1 = Math.max(...boxes.map((b) => b.left + (b.width ?? 0)));
+    const y1 = Math.max(...boxes.map((b) => b.top + (b.height ?? 0)));
+    this._center = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    for (const b of boxes) {
+      b.left -= this._center.x;
+      b.top -= this._center.y;
+    }
   }
   getObjects(): FabricObjectLike[] {
     return this._objects.slice();
   }
+  /** 選択が外れた時に canvas が呼ぶ: 子の座標を世界座標に戻す。 */
+  _restoreObjectsState(): void {
+    this._shift(+1);
+  }
+  /** toJSON 用: 一時的に世界座標に戻した後、選択中の相対座標に戻す。 */
+  _reapplyObjectsState(): void {
+    this._shift(-1);
+  }
+  private _shift(sign: 1 | -1): void {
+    for (const b of this._objects as unknown as Box[]) {
+      b.left += sign * this._center.x;
+      b.top += sign * this._center.y;
+    }
+  }
 }
+type Box = { left: number; top: number; width?: number; height?: number };
 
 // ── Polyline.prototype._setPositionDimensions ────────────────────────────
 //
@@ -331,8 +362,16 @@ export class FakeFabricCanvas {
     return [this._active];
   }
 
+  /** 複数選択が外れる / 置き換わる時に子を世界座標に戻す (production fabric と同じ)。 */
+  private _releaseActive(next: CanvasActive): void {
+    if (this._active instanceof FakeActiveSelection && this._active !== next) {
+      this._active._restoreObjectsState();
+    }
+  }
+
   setActiveObject(o: FabricObjectLike | FakeActiveSelection): void {
     const wasNull = this._active === null;
+    this._releaseActive(o);
     this._active = o;
     this._fire(wasNull ? 'selection:created' : 'selection:updated', {
       selected: this.getActiveObjects(),
@@ -341,6 +380,7 @@ export class FakeFabricCanvas {
 
   discardActiveObject(): void {
     if (this._active === null) return;
+    this._releaseActive(null);
     this._active = null;
     this._fire('selection:cleared', {});
   }
@@ -352,6 +392,7 @@ export class FakeFabricCanvas {
   // canvas に積む。fabric.util.enlivenObjects 相当。
   clear(): void {
     this._objects = [];
+    this._releaseActive(null);
     this._active = null;
   }
   loadFromJSON(
@@ -365,14 +406,18 @@ export class FakeFabricCanvas {
   }
 
   // state.toSnapshot 経由で readback するため。
+  // production fabric の canvas.toJSON は複数選択中の子も世界座標で書き出す
+  // (_realizeGroupTransformOnObject)。ここでは一時的に選択の相対座標を外して同じ結果にする。
   toJSON(_keys?: ReadonlyArray<string>): { objects: unknown[] } {
-    return {
-      objects: this._objects.map((o) =>
-        typeof (o as { toObject?: () => unknown }).toObject === 'function'
-          ? (o as { toObject: () => unknown }).toObject()
-          : { ...o },
-      ),
-    };
+    const sel = this._active instanceof FakeActiveSelection ? this._active : null;
+    sel?._restoreObjectsState();
+    const objects = this._objects.map((o) =>
+      typeof (o as { toObject?: () => unknown }).toObject === 'function'
+        ? (o as { toObject: () => unknown }).toObject()
+        : { ...o },
+    );
+    sel?._reapplyObjectsState();
+    return { objects };
   }
 
   on(event: string, cb: (e: unknown) => void): void {

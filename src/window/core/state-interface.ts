@@ -277,9 +277,6 @@ export interface State {
    */
   panBy(dx: number, dy: number): void;
 
-  /** 選択中の object をすべて削除。history に compound objectDeleted を push。 */
-  removeActiveObjects(): void;
-
   /**
    * 選択中 object の snapshot を **世界座標で** 返す (選択無しなら空)。
    * 複数選択 (fabric の ActiveSelection) の子は left/top が群中心相対になる癖を
