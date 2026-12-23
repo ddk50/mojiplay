@@ -73,6 +73,7 @@ export interface FontEntry {
  */
 export class FontCatalog {
   private readonly byFamily = new Map<string, StyleInfo[]>();
+  private userFamilies: ReadonlySet<string> | null = null;
 
   /** 列挙結果で中身を入れ替える。同一 (weight, italic) は 1 つに畳み、
    *  weight 昇順 → roman 優先でソートする。 */
@@ -103,11 +104,35 @@ export class FontCatalog {
     return Array.from(this.byFamily.keys()).sort((a, b) => a.localeCompare(b, 'ja'));
   }
 
+  /** 自分で入れた family を記録する (userInstalledFamilies の結果)。 */
+  setUserFamilies(families: ReadonlySet<string>): void {
+    this.userFamilies = families;
+  }
+
+  /** 自分で入れた family。まだ / この環境では分からなければ null。 */
+  getUserFamilies(): ReadonlySet<string> | null {
+    return this.userFamilies;
+  }
+
   /** family の style 一覧。未知 family / 空カタログなら [DEFAULT_STYLE]。 */
   stylesOf(family: string): ReadonlyArray<StyleInfo> {
     const styles = this.byFamily.get(family);
     return styles && styles.length > 0 ? styles : [DEFAULT_STYLE];
   }
+}
+
+/**
+ * 自分で入れたフォントの名前一覧 (family 名 / PostScript 名) に載っている family。
+ * 可変フォントは書体ごとの PostScript 名がファイルに無いことがあり、family 名は言語や
+ * 太さの扱いで表記が変わるので、どちらかが合えばよいとする。
+ */
+export function userInstalledFamilies(
+  faces: ReadonlyArray<{ readonly family: string; readonly postscriptName: string }>,
+  names: ReadonlySet<string>,
+): Set<string> {
+  return new Set(
+    faces.filter((f) => names.has(f.postscriptName) || names.has(f.family)).map((f) => f.family),
+  );
 }
 
 /**

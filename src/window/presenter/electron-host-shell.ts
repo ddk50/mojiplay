@@ -12,7 +12,12 @@
 //   - input callback (paste / copy / close guard) は preload で expose されている
 //     event subscription を内部で wrap する。
 
-import type { HostShell, HostShellLog, CloseGuardDecision } from '../usecases/host-shell-interface';
+import type {
+  HostShell,
+  HostShellLog,
+  CloseGuardDecision,
+  FontZip,
+} from '../usecases/host-shell-interface';
 import { logger as sharedLogger } from './logger';
 
 export class ElectronHostShell implements HostShell {
@@ -27,6 +32,35 @@ export class ElectronHostShell implements HostShell {
     const r = await window.electronIPC.savePng(dataUrl);
     if (r.success) return { ok: true, filePath: r.filePath };
     return { ok: false, reason: r.reason };
+  }
+
+  async listUserFontNames(): Promise<ReadonlyArray<string> | null> {
+    return (await window.electronIPC?.listUserFontNames?.()) ?? null;
+  }
+
+  async createFontZip(
+    defaultName: string,
+  ): Promise<{ ok: true; zip: FontZip } | { ok: false; reason: string }> {
+    const ipc = window.electronIPC;
+    if (!ipc?.fontZipBegin) return { ok: false, reason: 'electronIPC.fontZipBegin が未配線' };
+    const begun = await ipc.fontZipBegin(defaultName);
+    if (!begun.success) return { ok: false, reason: begun.reason };
+    return {
+      ok: true,
+      zip: {
+        async add(name, bytes) {
+          const r = await ipc.fontZipAdd(name, bytes);
+          if (!r.ok) throw new Error(r.reason);
+          return r.added;
+        },
+        async finish() {
+          const r = await ipc.fontZipFinish();
+          if (!r.success) throw new Error(r.reason);
+          return r.filePath;
+        },
+        abort: () => ipc.fontZipAbort(),
+      },
+    };
   }
 
   async copyImageToClipboard(dataUrl: string): Promise<void> {

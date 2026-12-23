@@ -24,9 +24,21 @@ export interface FontViewerElements {
   /** 「お気に入りのみ」トグルチップ (aria-pressed) と、お気に入り件数の表示先。 */
   readonly favoritesOnly: HTMLButtonElement;
   readonly favoritesCount: HTMLElement;
+  /** 「自分で入れたフォント」のグループ (区別できない環境では隠す) とトグルチップ、件数。 */
+  readonly userFontsGroup: HTMLElement;
+  readonly userFonts: HTMLButtonElement;
+  readonly userFontsCount: HTMLElement;
   readonly search: HTMLInputElement;
   readonly chips: HTMLElement;
   readonly clear: HTMLButtonElement;
   readonly count: HTMLElement;
   readonly list: HTMLElement;
+  /** 「表示中をすべてチェック」。 */
+  readonly checkAll: HTMLButtonElement;
+  /** 下端の zip 書き出しバー (チェックがある / 結果を表示している間だけ見せる)。 */
+  readonly exportBar: HTMLElement;
+  readonly exportStatus: HTMLElement;
+  readonly uncheckAll: HTMLButtonElement;
+  /** 「zip で保存」。書き出し中は「中止」になる。 */
+  readonly exportZip: HTMLButtonElement;
 }

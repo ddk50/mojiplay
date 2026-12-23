@@ -817,6 +817,75 @@ button.fv-star[aria-pressed='true'] {
   color: #f59e0b;
 }
 
+/* zip 書き出し用のチェックと下端のバー */
+
+button.fv-check {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid #a1a1aa;
+  border-radius: 5px;
+  background: none;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+}
+
+button.fv-check:hover {
+  border-color: var(--accent);
+}
+
+button.fv-check[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.fv-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fv-export-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -28px;
+  padding: 12px 28px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.fv-export-bar[hidden] {
+  display: none;
+}
+
+.fv-export-status {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fv-export-status.is-error {
+  color: var(--danger);
+}
+
+button.fv-primary {
+  width: auto;
+  height: var(--ctl-height);
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--ctl-radius);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+button.fv-primary:hover {
+  filter: brightness(0.93);
+}
+
 /* フィルタのトグルチップ (Google Fonts 風) */
 
 .fv-group {
