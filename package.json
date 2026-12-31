@@ -40,12 +40,12 @@
     "eslint-config-prettier": "^10.2.0",
     "fabric": "5.5.2",
     "fontkit": "^2.0.4",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jest": "^30.5.2",
     "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "build": {
     "appId": "com.kazushi.mojiplay",
